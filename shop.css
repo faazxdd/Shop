@@ -374,41 +374,14 @@ main { animation:fc-fade-up 280ms ease backwards }
   }
 }
 
-/* Glass surface and moving reflection for storefront actions. */
+/* Buttons keep a plain positioned box; their look lives in the unified block below. */
 :is(.btn, .acts .ib):not(:disabled) {
   position: relative;
-  overflow: hidden;
-}
-
-:is(.btn, .acts .ib):not(:disabled)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(165deg, rgb(255 255 255 / 28%), transparent 55%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), inset 0 -1px 0 rgb(23 77 122 / 14%);
-}
-
-:is([data-card-cart] [data-add], #pq-add):not(:disabled)::after {
-  background: linear-gradient(145deg, rgb(166 221 255 / 45%), transparent 60%),
-    linear-gradient(0deg, rgb(86 149 206 / 22%), transparent 55%);
 }
 
 .product-image-button { overflow: hidden; border-radius: inherit; }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(.btn, .acts .ib):hover:not(:disabled)::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: linear-gradient(115deg, transparent 27%, rgb(255 255 255 / 82%) 49%, transparent 71%);
-    background-size: 240% 100%;
-    animation: storefront-glass-sweep 650ms ease-out both;
-  }
-
   .product-image-button img {
     transition: transform 380ms cubic-bezier(.2,.7,.3,1);
   }
@@ -418,59 +391,63 @@ main { animation:fc-fade-up 280ms ease backwards }
   }
 }
 
-@keyframes storefront-glass-sweep {
-  from { background-position: 100% 0; opacity: 0; }
-  25% { opacity: 1; }
-  to { background-position: 0 0; opacity: 0; }
+/* Unified smooth buttons: one gradient for primary actions, one soft surface for the rest. */
+:root {
+  --btn-from: #6674d0;
+  --btn-to: #3f5fae;
+  --btn-glow: rgb(63 95 174 / 32%);
+  --btn-soft-bg: #fff;
+  --btn-soft-ink: var(--ink);
+  --btn-soft-line: var(--s2);
+}
+:root[data-shop-theme=dark] {
+  --btn-soft-bg: rgb(255 255 255 / 8%);
+  --btn-soft-ink: #fff;
+  --btn-soft-line: rgb(255 255 255 / 16%);
 }
 
-/* Tinted glass with a bright rim and a visible beveled edge at rest. */
+/* Secondary buttons (Call, WhatsApp, Retry...) */
 :is(.btn, .acts .ib):not(:disabled):not([aria-disabled="true"]) {
-  --glass-top: #fcfdff;
-  --glass-bottom: #cbdcf4;
-  --glass-edge: #a6bbd9;
-  --glass-ink: #18314f;
-  --glass-shadow: #38577e44;
-  color: var(--glass-ink);
-  border-color: var(--glass-edge);
-  background: radial-gradient(ellipse at 20% 0%, #fff9, transparent 65%),
-    linear-gradient(165deg, var(--glass-top), var(--glass-bottom));
-  box-shadow: inset 0 1px 1px #fffe, inset 0 -3px 2px #ffffffa0,
-    0 3px 0 var(--glass-edge), 0 6px 9px var(--glass-shadow);
+  color: var(--btn-soft-ink);
+  background: var(--btn-soft-bg);
+  border: 1px solid var(--btn-soft-line);
+  border-radius: 999px;
+  box-shadow: none;
 }
 
-:is(.btn.dark, [data-card-cart] [data-add]):not(:disabled):not([aria-disabled="true"]) {
-  --glass-top: #e9e3ff;
-  --glass-bottom: #9dcff8;
-  --glass-edge: #91a8dc;
-  --glass-ink: #18265d;
-  --glass-shadow: #525bc363;
-}
-
-:root[data-shop-theme=dark] :is(.btn, .acts .ib):not(:disabled) {
-  --glass-top: #687baa;
-  --glass-bottom: #303d67;
-  --glass-edge: #6578a7;
-  --glass-ink: #fff;
-  --glass-shadow: #080f2f99;
-}
-
-:root[data-shop-theme=dark] :is(.btn.dark, [data-card-cart] [data-add]):not(:disabled):not([aria-disabled="true"]) {
-  --glass-top: #8e7dcc;
-  --glass-bottom: #386b9e;
-  --glass-edge: #8fa2e1;
+/* Primary buttons (Search, Apply, Place order, header icons, Add) */
+.btn.dark:not(:disabled):not([aria-disabled="true"]),
+.acts .ib:not(:disabled):not([aria-disabled="true"]),
+.acts .btn.dark:not(:disabled):not([aria-disabled="true"]),
+.pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+[data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]),
+#apply-coupon:not(:disabled):not([aria-disabled="true"]),
+#pq-add.btn:not(:disabled):not([aria-disabled="true"]) {
+  color: #fff;
+  background: linear-gradient(135deg, var(--btn-from), var(--btn-to));
+  border-color: transparent;
+  box-shadow: 0 6px 18px var(--btn-glow);
 }
 
 @media (hover: hover) and (pointer: fine) {
   :is(.btn, .acts .ib):hover:not(:disabled):not([aria-disabled="true"]) {
-    box-shadow: inset 0 1px 2px #fff, inset 0 -3px 3px #ffffffb0,
-      0 3px 0 var(--glass-edge), 0 8px 12px var(--glass-shadow);
+    box-shadow: 0 6px 16px rgb(15 23 42 / 12%);
+  }
+  .btn.dark:hover:not(:disabled):not([aria-disabled="true"]),
+  .acts .ib:hover:not(:disabled):not([aria-disabled="true"]),
+  .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  #apply-coupon:hover:not(:disabled):not([aria-disabled="true"]),
+  [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]),
+  #pq-add.btn:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: linear-gradient(135deg, var(--btn-from), var(--btn-to));
+    filter: brightness(1.08);
+    box-shadow: 0 8px 22px var(--btn-glow);
   }
 }
 
 :is(.btn, .acts .ib):active:not(:disabled):not([aria-disabled="true"]) {
-  box-shadow: inset 0 1px 2px #fffc, inset 0 -2px 2px #fff8,
-    0 1px 0 var(--glass-edge), 0 3px 5px var(--glass-shadow);
+  filter: brightness(.95);
+  box-shadow: 0 3px 10px var(--btn-glow);
 }
 
 /* Give product names, categories and prices distinct weights in the catalogue. */
@@ -544,24 +521,17 @@ body, .pc { font-family: var(--sp); }
   --control-surface: #282828;
   --control-hover: #414141;
 }
-.acts .ib:not(:disabled),
-.acts .btn.dark:not(:disabled),
 .pc .hb,
-.pc [data-card-cart] .btn:not(:disabled),
-#pq-add.btn:not(:disabled),
 .dock a.on {
   background: var(--control-surface);
   color: #fff;
   border-color: var(--control-surface);
   box-shadow: none;
 }
-:is(.acts .ib, .acts .btn.dark, .pc .hb, .pc [data-card-cart] .btn, #pq-add.btn):hover:not(:disabled) {
+.pc .hb:hover:not(:disabled) {
   background: var(--control-hover);
   color: #fff;
   border-color: var(--control-hover);
-}
-:is(.acts .ib, .acts .btn, .pc [data-card-cart] .btn, #pq-add.btn)::after {
-  content: none;
 }
 .pc .hb.on svg { fill: currentColor; }
 .dock .motion-dock-indicator { background: var(--control-surface); }
