@@ -15,7 +15,7 @@ function isDone(n){return getDone().indexOf(String(n))>=0}
 
 function phoneFor(n){
   try{
-    var l=(window.Shop&&Shop.myOrders&&Shop.myOrders.get())||[];
+    var l=(typeof Shop!=='undefined'&&Shop.myOrders&&Shop.myOrders.get())||[];
     for(var i=0;i<l.length;i++){if(String(l[i].n)===String(n))return l[i].p||''}
   }catch(e){}
   return '';
