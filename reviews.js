@@ -41,7 +41,7 @@ function stars(n,rating){
 function render(slot,n){
   var st=state[n]||(state[n]={open:false,rating:0,text:'',err:'',done:false});
   if(st.done||isDone(n)){
-    slot.innerHTML='<div class="msg good" style="margin-top:12px">Thanks for your review! It will appear on the shop page after the shop approves it.</div>';
+    slot.innerHTML='<div class="msg good" style="margin-top:12px">Thanks for your review!</div>';
     return;
   }
   if(!st.open){
