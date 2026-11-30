@@ -160,4 +160,4 @@ window.addEventListener('offline',()=>toast('You are offline. Reconnect to check
 
 
 /* load shop extras (sold counts, product reviews) */
-(function(){var s=document.createElement('script');s.src='shop-extras.js?v=3';s.defer=true;document.head.appendChild(s)})();
+(function(){var s=document.createElement('script');s.src='shop-extras.js?v=4';s.defer=true;document.head.appendChild(s)})();
