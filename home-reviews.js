@@ -16,12 +16,21 @@ function el(tag,props,kids){
 function stars(n){return '\u2605'.repeat(n)+'\u2606'.repeat(5-n)}
 function fmt(d){try{return new Date(d).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})}catch(e){return ''}}
 
+function photoRow(r){
+  var ph=r.photos||[];
+  if(!ph.length)return null;
+  return el('div',{style:'display:flex;flex-wrap:wrap;gap:6px'},ph.map(function(n){
+    var u=URL_+'/storage/v1/object/public/review-photos/'+n;
+    return el('a',{href:u,target:'_blank',rel:'noopener'},[el('img',{src:u,alt:'Customer photo',loading:'lazy',style:'width:64px;height:64px;object-fit:cover;border-radius:10px;display:block'})]);
+  }));
+}
 function reviewCard(r){
-  return el('article',{'class':'card',style:'display:flex;flex-direction:column;gap:6px'},[
-    el('div',{style:'color:#f59e0b;font-size:18px;letter-spacing:1px','aria-label':r.rating+' out of 5 stars',text:stars(r.rating)}),
-    el('p',{style:'margin:0;white-space:pre-wrap;overflow-wrap:anywhere',text:r.comment}),
-    el('div',{'class':'muted small',style:'margin-top:auto',text:r.name+' \u00b7 '+fmt(r.created_at)})
-  ]);
+  var kids=[el('div',{style:'color:#f59e0b;font-size:18px;letter-spacing:1px','aria-label':r.rating+' out of 5 stars',text:stars(r.rating)})];
+  if(r.product_name)kids.push(el('div',{'class':'muted small',text:r.product_name}));
+  kids.push(el('p',{style:'margin:0;white-space:pre-wrap;overflow-wrap:anywhere',text:r.comment}));
+  var pr=photoRow(r);if(pr)kids.push(pr);
+  kids.push(el('div',{'class':'muted small',style:'margin-top:auto',text:r.name+' \u00b7 '+fmt(r.created_at)}));
+  return el('article',{'class':'card',style:'display:flex;flex-direction:column;gap:6px'},kids);
 }
 
 function render(data){

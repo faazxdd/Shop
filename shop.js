@@ -144,7 +144,7 @@ try{const s=await Shop.settings();if(!s)return null;window._shopSettings=s;
 const n=/^(?:fz|fc)\s*cart$/i.test(s.business_name||'')?'FZ Cart':s.business_name||'FZ Cart';$$('[data-biz]').forEach(e=>e.textContent=n);
 const raw=(s.contact_phone||'').trim(),d=raw.replace(/\D/g,'');
 if(d){const w=$('#u-wa');if(w){w.href='https://wa.me/'+d;w.textContent='WhatsApp '+raw;w.hidden=false}
-const c=$('#f-contact');if(c)c.innerHTML=`<strong style="color:#fff">${esc(raw)}</strong><div class="row mt"><a class="btn sm" style="display:inline-flex" href="tel:${esc(raw.replace(/[^+\d]/g,''))}">Call</a><a class="btn sm" style="display:inline-flex" target="_blank" rel="noopener" href="https://wa.me/${d}">WhatsApp</a></div>`}
+const c=$('#f-contact');if(c)c.innerHTML=`<strong style="color:#fff">${esc(raw)}</strong><div class="row mt"><a class="btn sm" style="display:inline-flex;background:#fff;color:#0f172a" href="tel:${esc(raw.replace(/[^+\d]/g,''))}">Call</a><a class="btn sm" style="display:inline-flex;background:#fff;color:#0f172a" target="_blank" rel="noopener" href="https://wa.me/${d}">WhatsApp</a></div>`}
 window.dispatchEvent(new Event('settings-loaded'));return s}catch(e){console.error(e);return null}}
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
 
@@ -157,3 +157,7 @@ document.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key)||!e.ta
 window.addEventListener('storage',counts);
 
 window.addEventListener('offline',()=>toast('You are offline. Reconnect to check prices or place an order.','bad'));
+
+
+/* load shop extras (sold counts, product reviews) */
+(function(){var s=document.createElement('script');s.src='shop-extras.js?v=1';s.defer=true;document.head.appendChild(s)})();
