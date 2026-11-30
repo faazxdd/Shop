@@ -326,8 +326,8 @@ const Admin = {
     if (categoryId) q = q.eq('category_id', categoryId);
     if (status) q = q.eq('status', status);
     let rows = await pagedRows((start,end)=>q.range(start,end));
-    if (stock === 'low') rows = rows.filter(p => p.quantity-p.reserved_quantity > 0 && p.quantity-p.reserved_quantity <= p.min_stock_alert);
-    if (stock === 'out') rows = rows.filter(p => p.quantity-p.reserved_quantity <= 0);
+    if (stock === 'low') rows = rows.filter(p => p.fulfillment_type !== 'dropshipping' && p.quantity-p.reserved_quantity > 0 && p.quantity-p.reserved_quantity <= p.min_stock_alert);
+    if (stock === 'out') rows = rows.filter(p => p.fulfillment_type === 'dropshipping' ? p.supplier_stock_status === 'out_of_stock' : p.quantity-p.reserved_quantity <= 0);
     return rows;
   },
 
@@ -348,6 +348,16 @@ const Admin = {
       variant_group: p.variant_group?.trim() || null,
       attributes: p.attributes || {}
     };
+    if (p.extra) {
+      const x = p.extra, drop = x.fulfillment_type === 'dropshipping';
+      row.fulfillment_type = drop ? 'dropshipping' : 'own_stock';
+      row.supplier_id = drop ? (x.supplier_id || null) : null;
+      row.supplier_ref = drop ? (x.supplier_ref?.trim() || null) : null;
+      row.supplier_url = drop ? (x.supplier_url?.trim() || null) : null;
+      row.supplier_stock_status = drop ? (x.supplier_stock_status || 'unknown') : 'unknown';
+      if (drop) row.supplier_checked_at = new Date().toISOString();
+      if (drop && row.supplier_url && !/^https?:\/\//i.test(row.supplier_url)) throw new Error('Supplier URL must start with http:// or https://');
+    }
     if (!Number.isInteger(row.min_stock_alert) || row.min_stock_alert < 0) throw new Error('Minimum stock must be a whole number');
     if (![row.purchase_price,row.selling_price].every(Number.isFinite) || row.purchase_price < 0 || row.selling_price < 0) throw new Error('Prices cannot be negative');
     const saved = p.id

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-p7xaUTbWED71Z4WMLqQY/PD6h7haah2ESFDOETyjNEI=' 'sha256-Tno34nmtodZGO9ksjpBleRXOyIX3eBgB5p7Dfxq5Fjs=' 'sha256-E1NOlwZWGvBLtpbCF7YUHM2/XrRM7TcYr/D9eoq+ZBs='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self' https://gcmudhejegesvwdpkkdy.supabase.co wss://gcmudhejegesvwdpkkdy.supabase.co https://commons.wikimedia.org; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'sha256-p7xaUTbWED71Z4WMLqQY/PD6h7haah2ESFDOETyjNEI=' 'sha256-OFrPjhP1lJWHTMzfQaCnUv+NDjNiSj+/Ra474w63PT4=' 'sha256-E1NOlwZWGvBLtpbCF7YUHM2/XrRM7TcYr/D9eoq+ZBs='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self' https://gcmudhejegesvwdpkkdy.supabase.co wss://gcmudhejegesvwdpkkdy.supabase.co https://commons.wikimedia.org; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FZ Cart | Admin</title>
   <meta name="robots" content="noindex,nofollow">
@@ -42,7 +42,7 @@
   </div>
 
   <script src="vendor/supabase-2.110.1.js"></script>
-  <script src="supabase.js"></script>
+  <script src="supabase.js?v=dropship1"></script>
   <script src="app.js"></script>
   <script>
     /* ---------- Tab registry: other admin-*.js files add tabs with Tabs.push({...}) ---------- */
@@ -144,9 +144,11 @@
         let busy = false;
         const pending = new Map();
         const stockFloor = p => Number(p.reserved_quantity || 0);
+        const supplierStockLabel = v => ({in_stock:'In stock',low_stock:'Low',out_of_stock:'Out of stock'})[v] || 'Unknown';
         const quickControls = p => `
           <div class="row wrap" style="gap:6px;margin-top:8px">
-            <div class="row" style="gap:4px" role="group" aria-label="Stock for ${esc(p.name)}">
+            ${p.fulfillment_type === 'dropshipping' ? `<span class="muted small">Supplier stock: ${esc(supplierStockLabel(p.supplier_stock_status))}</span>` : ''}
+            <div class="row" style="gap:4px${p.fulfillment_type === 'dropshipping' ? ';display:none' : ''}" role="group" aria-label="Stock for ${esc(p.name)}">
               <button type="button" class="btn btn-sm" style="min-width:44px;min-height:44px" data-stock-step="out" aria-label="Remove one from stock" ${p.quantity <= stockFloor(p) ? 'disabled' : ''}>−</button>
               <output style="min-width:2ch;text-align:center" aria-label="Stock on hand">${p.quantity}</output>
               <button type="button" class="btn btn-sm" style="min-width:44px;min-height:44px" data-stock-step="in" aria-label="Add one to stock">+</button>
@@ -184,7 +186,7 @@
 
 
         function productBadges(p) {
-          return `${productStatusBadge(p.status)}${p.reserved_quantity ? `<span class="badge">${p.reserved_quantity} reserved</span>` : ''}`;
+          return `${productStatusBadge(p.status)}<span class="badge">${p.fulfillment_type === 'dropshipping' ? 'Dropshipping' : 'Own stock'}</span>${p.reserved_quantity && p.fulfillment_type !== 'dropshipping' ? `<span class="badge">${p.reserved_quantity} reserved</span>` : ''}`;
         }
 
         function queueQuickChange(card, product, step, quantity = 1) {
@@ -250,7 +252,7 @@
                   <div data-quick-controls>${quickControls(p)}</div>
                 </div>
                 <div class="stack" style="min-width:76px">
-                  <button class="btn btn-sm" data-stock>Stock</button>
+                  ${p.fulfillment_type === 'dropshipping' ? '' : '<button class="btn btn-sm" data-stock>Stock</button>'}
                   <button class="btn btn-sm" data-edit>Edit</button>
                 </div>
               </div>`).join('') : '<div class="empty"><div class="big"><i class="i i-box"></i></div>No products found.</div>';
@@ -288,6 +290,8 @@
       const original = [...images];
       let cats = [];
       try { cats = await Admin.categories(); } catch (e) { console.error(e); }
+      let suppliers = [];
+      try { suppliers = throwIfError(await sb.from('suppliers').select('id,name,active').order('name')); } catch (e) { console.error(e); }
 
       const body = openSheet(isNew ? 'Add product' : 'Edit product', `
         <form id="pf" novalidate>
@@ -300,13 +304,28 @@
             <label class="field"><span>Status</span><select class="input" name="status">
               ${['draft', 'published', 'archived'].map(s => `<option ${s === p.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
               <div class="help">Only "published" products show to customers.</div></label>
-            <label class="field"><span>Purchase price</span><input class="input" name="purchase_price" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(p.purchase_price ?? 0)}"></label>
+            <label class="field"><span>Fulfilment type</span><select class="input" name="fulfillment_type">
+              <option value="own_stock" ${p.fulfillment_type !== 'dropshipping' ? 'selected' : ''}>Own stock</option>
+              <option value="dropshipping" ${p.fulfillment_type === 'dropshipping' ? 'selected' : ''}>Dropshipping</option></select>
+              <div class="help">Dropshipping products hold no stock of yours; each order is forwarded to the supplier.</div></label>
+            <div class="full form-grid" data-dropship-fields>
+              <label class="field"><span>Supplier</span><select class="input" name="supplier_id"><option value="">None</option>
+                ${suppliers.map(s => `<option value="${esc(s.id)}" ${s.id === p.supplier_id ? 'selected' : ''}>${esc(s.name)}${s.active ? '' : ' (inactive)'}</option>`).join('')}</select>
+                <div class="help">Add suppliers in Dropshipping &rarr; Suppliers.</div></label>
+              <label class="field"><span>Supplier product reference</span><input class="input" name="supplier_ref" maxlength="200" value="${esc(p.supplier_ref)}"></label>
+              <label class="field"><span>Supplier stock</span><select class="input" name="supplier_stock_status">
+                ${[['unknown','Unknown'],['in_stock','In stock'],['low_stock','Low'],['out_of_stock','Out of stock']].map(([v, l]) => `<option value="${v}" ${v === (p.supplier_stock_status || 'unknown') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+                <div class="help">"Out of stock" blocks new orders for this product.</div></label>
+              <label class="field full"><span>Supplier product URL</span><input class="input" name="supplier_url" type="url" maxlength="1000" placeholder="https://" value="${esc(p.supplier_url)}"></label>
+              <div class="help full" data-margin></div>
+            </div>
+            <label class="field"><span data-cost-label>Purchase price</span><input class="input" name="purchase_price" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(p.purchase_price ?? 0)}"></label>
             <label class="field"><span>Selling price</span><input class="input" name="selling_price" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(p.selling_price ?? 0)}"></label>
             <label class="field"><span>Original price (optional)</span><input class="input" name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price)}"></label>
             <label class="field"><span>Variant group (shared across SKUs)</span><input class="input" name="variant_group" maxlength="100" value="${esc(p.variant_group)}"></label>
             <label class="field full"><span>Variant attributes (one per line, e.g. Colour: Black)</span><textarea class="input" name="attributes">${esc(Object.entries(p.attributes||{}).map(([k,v])=>k+': '+v).join('\n'))}</textarea><small>Each variant is a separate product with its own price and inventory. Use the same group name to link them.</small></label>
-            <label class="field"><span>Minimum stock alert</span><input class="input" name="min_stock_alert" type="number" inputmode="numeric" min="0" step="1" value="${esc(p.min_stock_alert)}"></label>
-            ${isNew ? '<label class="field"><span>Initial quantity</span><input class="input" name="initial_qty" type="number" inputmode="numeric" min="0" step="1" value="0"></label>' : ''}
+            <label class="field" data-own-only><span>Minimum stock alert</span><input class="input" name="min_stock_alert" type="number" inputmode="numeric" min="0" step="1" value="${esc(p.min_stock_alert)}"></label>
+            ${isNew ? '<label class="field" data-own-only><span>Initial quantity</span><input class="input" name="initial_qty" type="number" inputmode="numeric" min="0" step="1" value="0"></label>' : ''}
             <label class="field full"><span>Description</span><textarea class="input" name="description" maxlength="4000">${esc(p.description)}</textarea></label>
           </div>
           <div class="field"><span>Photos</span>
@@ -319,6 +338,19 @@
             <button class="btn btn-primary" type="submit" id="save">Save</button>
           </div>
         </form>`);
+
+      const dsForm = $('#pf', body);
+      function syncFulfilment() {
+        const drop = dsForm.elements.fulfillment_type.value === 'dropshipping';
+        dsForm.querySelector('[data-dropship-fields]').hidden = !drop;
+        dsForm.querySelectorAll('[data-own-only]').forEach(x => { x.hidden = drop; });
+        dsForm.querySelector('[data-cost-label]').textContent = drop ? 'Supplier purchase price' : 'Purchase price';
+        const cost = Number(dsForm.elements.purchase_price.value), sell = Number(dsForm.elements.selling_price.value);
+        const m = dsForm.querySelector('[data-margin]');
+        m.textContent = drop && Number.isFinite(cost) && Number.isFinite(sell) ? `Gross profit per item: ${money(sell - cost)} (before supplier shipping, payment fees and refunds)` : '';
+      }
+      ['fulfillment_type', 'purchase_price', 'selling_price'].forEach(n => { dsForm.elements[n].addEventListener('input', syncFulfilment); dsForm.elements[n].addEventListener('change', syncFulfilment); });
+      syncFulfilment();
 
       const grid = $('#imgs', body);
       function drawImgs() {
@@ -351,7 +383,8 @@
               id: p.id, name: f.name.value, sku: f.sku.value, brand: f.brand.value, category_id: f.category_id.value,
               compare_at_price:f.compare_at_price.value,variant_group:f.variant_group.value,attributes:parseAttributes(f.attributes.value),
               status: f.status.value, purchase_price: f.purchase_price.value, selling_price: f.selling_price.value,
-              initial_quantity:isNew?Number(f.initial_qty.value):0,min_stock_alert: f.min_stock_alert.value, description: f.description.value, images
+              initial_quantity:isNew?Number(f.initial_qty.value):0,min_stock_alert: f.min_stock_alert.value, description: f.description.value, images,
+              extra: { fulfillment_type: f.fulfillment_type.value, supplier_id: f.supplier_id.value, supplier_ref: f.supplier_ref.value, supplier_url: f.supplier_url.value, supplier_stock_status: f.supplier_stock_status.value }
             });
             // Unlink only: URLs may be shared with other products; retain storage objects.
             toast('Product saved', 'success'); closeSheet(); reload();
@@ -401,6 +434,7 @@
   <script src="admin-settings.js"></script>
   <script src="admin-commerce.js"></script>
   <script src="admin-reviews.js?v=2"></script>
+  <script src="admin-dropship.js?v=1"></script>
 
   <script>
     /* ---------- Boot: decide login vs app ---------- */

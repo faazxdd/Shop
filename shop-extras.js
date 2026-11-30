@@ -38,7 +38,15 @@ function statText(s){
   if(s&&s.sold>0)p.push(s.sold+' sold');
   return p.join(' \u00b7 ');
 }
-function statTag(s){var t=statText(s);return t?el('div',{'class':'stat-tag muted small',style:'margin:2px 0 0',text:t}):null}
+function typeText(s){return s&&s.type==='dropshipping'?'Dropshipping · ships from supplier':s&&s.type==='own_stock'?'Own stock':''}
+function statTag(s){
+  var t=statText(s),ty=typeText(s);
+  if(!t&&!ty)return null;
+  var kids=[];
+  if(t)kids.push(el('div',{text:t}));
+  if(ty)kids.push(el('div',{text:ty}));
+  return el('div',{'class':'stat-tag muted small',style:'margin:2px 0 0'},kids);
+}
 
 function scanCards(){
   var map=[];
@@ -111,7 +119,7 @@ function loadSimilar(pdt,id,holder){
       }
       fetchStats(out.map(function(p){return p.id}),function(){
         out.forEach(function(p){
-          var n=holder.querySelector('[data-sid="'+p.id+'"]');if(n)n.textContent=statText(stats[p.id]);
+          var n=holder.querySelector('[data-sid="'+p.id+'"]');if(n)n.textContent=[statText(stats[p.id]),typeText(stats[p.id])].filter(Boolean).join(' · ');
         });
       });
     });
