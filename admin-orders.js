@@ -5,7 +5,7 @@
 
 (function () {
   const STATUS_FILTERS = [['', 'All'], ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['processing', 'Processing'],
-                          ['completed', 'Completed'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled']];
+                          ['completed', 'Completed'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled'], ['dropship', 'Dropshipping']];
 
   // Allowed next steps per status (the database enforces the same rules).
   const ACTIONS = {
@@ -21,6 +21,13 @@
   function stageBadge(o) {
     return canStep(o) && o.fulfillment_step
       ? `<span class="badge badge-primary">${esc(STEP_LABEL[o.fulfillment_step] || o.fulfillment_step)}</span>` : statusBadge(o.status);
+  }
+
+  // Dropshipping label for an order: all items supplier-fulfilled, or a mix with own stock.
+  const dropCount = o => (o.order_items || []).filter(i => i.fulfillment_type === 'dropshipping').length;
+  function fulfilBadge(o) {
+    const d = dropCount(o), n = (o.order_items || []).length;
+    return d === 0 ? '' : `<span class="badge">${d === n ? 'Dropshipping' : 'Mixed'}</span>`;
   }
 
   let reloadList = null;   // set while the Orders tab is on screen
@@ -407,7 +414,8 @@
     const items = o.order_items || [];
     const actions = ACTIONS[o.status] || [];
     const body = openSheet(`Order #${o.order_number}`, `
-      <div class="row between"><span>${statusBadge(o.status)}</span><span class="muted small">${esc(fmtDate(o.created_at))}</span></div>
+      <div class="row between"><span>${statusBadge(o.status)} ${fulfilBadge(o)}</span><span class="muted small">${esc(fmtDate(o.created_at))}</span></div>
+      ${dropCount(o) ? '<div class="help">This order has dropshipping items. Forward them to the supplier in the Dropshipping tab.</div>' : ''}
 
       <div class="row wrap mt">
         <button class="btn btn-sm" type="button" data-print="slip">Print delivery slip</button>
@@ -428,7 +436,7 @@
       <h3 class="mt">Items</h3>
       <div class="table-wrap"><table>
         <thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
-        <tbody>${items.map((i, index) => `<tr><td><span data-order-photo="${index}"></span>${esc(i.product_name)}</td><td class="num">${i.quantity}</td><td class="num">${money(i.unit_price)}</td><td class="num">${money(i.line_total)}</td></tr>`).join('')}</tbody>
+        <tbody>${items.map((i, index) => `<tr><td><span data-order-photo="${index}"></span>${esc(i.product_name)}${i.fulfillment_type === 'dropshipping' ? ' <span class="badge">Dropship</span>' : ''}</td><td class="num">${i.quantity}</td><td class="num">${money(i.unit_price)}</td><td class="num">${money(i.line_total)}</td></tr>`).join('')}</tbody>
       </table></div>
       <div class="summary-row"><span>Subtotal</span><span>${money(o.subtotal??items.reduce((n,i)=>n+Number(i.line_total),0))}</span></div><div class="summary-row"><span>Discount</span><span>−${money(o.discount_total||0)}</span></div><div class="summary-row"><span>Delivery</span><span>${money(o.delivery_charge||0)}</span></div><div class="summary-row summary-total"><span>Total</span><span>${money(o.total)}</span></div>
 
@@ -570,12 +578,12 @@
         const version=++loadVersion;
         list.innerHTML = '<div class="skeleton"></div>';
         try {
-          const next = await Admin.orders({ status });
+          const next = await Admin.orders({ status: status === 'dropship' ? '' : status }).then(r => status === 'dropship' ? r.filter(o => dropCount(o) > 0) : r);
           if(version!==loadVersion||!list.isConnected)return;rows=next;
           list.innerHTML = rows.length ? rows.map(o => `
             <div class="card list-card" data-id="${esc(o.id)}" style="cursor:pointer" role="button" tabindex="0" aria-label="Open order ${esc(o.order_number)}">
               <div class="grow">
-                <div class="row between"><div class="title">#${esc(o.order_number)} &middot; ${esc(o.customer_name)}</div>${stageBadge(o)}</div>
+                <div class="row between"><div class="title">#${esc(o.order_number)} &middot; ${esc(o.customer_name)}</div><div class="row" style="gap:6px">${fulfilBadge(o)}${stageBadge(o)}</div></div>
                 <div class="muted small">${esc(o.customer_phone)} &middot; ${(o.order_items || []).length} item(s) &middot; ${esc(fmtDate(o.created_at))}</div>
                 <div><strong>${money(o.total)}</strong></div>
               </div>
