@@ -1,4 +1,4 @@
-/* orders.html: shows supplier shipment status / tracking for dropshipping items of each order. */
+/* orders.html: shows shipment status / tracking for items shipped separately. */
 (function(){
 'use strict';
 var U='https://gcmudhejegesvwdpkkdy.supabase.co';
@@ -6,7 +6,7 @@ var K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdj
 var list=document.getElementById('list');
 if(!list)return;
 var cache={};
-var TXT={preparing:'Being prepared by our supplier',shipped:'Shipped',delivered:'Delivered',cancelled:'Cancelled',returned:'Returned'};
+var TXT={preparing:'Being prepared',shipped:'Shipped',delivered:'Delivered',cancelled:'Cancelled',returned:'Returned'};
 
 function phoneFor(n){
   try{
@@ -23,7 +23,7 @@ function el(tag,props,kids){
 }
 function draw(card,items){
   if(!items||!items.length||card.querySelector('.ship-slot'))return;
-  var box=el('div',{'class':'ship-slot',style:'margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.35)'},[el('strong',{text:'Supplier shipment'})]);
+  var box=el('div',{'class':'ship-slot',style:'margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.35)'},[el('strong',{text:'Shipment'})]);
   items.forEach(function(it){
     var kids=[el('div',{text:it.name+' \u2014 '+(TXT[it.stage]||it.stage)})];
     if(it.tracking_number){
