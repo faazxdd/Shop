@@ -26,7 +26,7 @@ The production project is Supabase PostgreSQL 17.12 in Mumbai. Its migration his
 
 ## 3. Future production database changes
 
-1. The five security migrations listed above are already recorded in production. **Do not reapply them** or run `db reset`, `migration down`, or a test baseline against production.
+1. All ten security migrations listed above are already recorded in production. **Do not reapply them** or run `db reset`, `migration down`, or a test baseline against production.
 2. For any further schema change, preserve a fresh backup, record table counts and the deployed frontend revision, and rehearse on a separate staging project first.
 3. Review the exact migration and Security Advisor output. If the production baseline has changed, repeat staging validation.
 4. Apply only the reviewed new migration once using the team's Supabase migration process. Coordinate migration history before later CLI pushes.
@@ -50,5 +50,5 @@ Prefer a forward fix. Frontend rollback is possible by redeploying the prior rev
 
 - Staging project URL/public key, email redirect allowlist, working confirmation/recovery email delivery and bucket restrictions.
 - Enable leaked-password protection if available on your Supabase plan; review password strength and rate limits.
-- Guest checkout needs a reviewed abuse-control policy before a public launch (see `SECURITY.md`). No SMS/email, CAPTCHA, push-delivery or payment provider was configured.
+- Checkout is authenticated-only, but account creation is not phone verification; review account-abuse controls before a public launch (see `SECURITY.md`). Guest order tracking remains a limited order-number/phone disclosure capability. No SMS/email, CAPTCHA, push-delivery or payment provider was configured.
 - Physical-device native share/print/PWA testing and hosted load testing.
