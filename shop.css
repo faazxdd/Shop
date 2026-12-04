@@ -543,3 +543,87 @@ body, .pc { font-family: var(--sp); }
   color: #fff;
 }
 
+
+
+/* FZ Cart neutral storefront refresh: remove blue gradients and use theme-aware monochrome actions. */
+:root {
+  --blue: #171717;
+  --action: #171717;
+  --on-action: #fff;
+  --accent-bg: #f3f3f3;
+  --showcase: #fafafa;
+  --btn-from: #171717;
+  --btn-to: #171717;
+  --btn-glow: transparent;
+  --btn-soft-bg: #fff;
+  --btn-soft-ink: #171717;
+  --btn-soft-line: #e5e5e5;
+}
+:root[data-shop-theme=dark] {
+  --blue: #f5f5f5;
+  --action: #fff;
+  --on-action: #111;
+  --accent-bg: #262626;
+  --showcase: #171717;
+  --btn-from: #fff;
+  --btn-to: #fff;
+  --btn-glow: transparent;
+  --btn-soft-bg: #151515;
+  --btn-soft-ink: #f5f5f5;
+  --btn-soft-line: #333;
+}
+
+/* Primary actions: black in light mode, white in dark mode. */
+.btn.dark:not(:disabled):not([aria-disabled="true"]),
+.acts .btn.dark:not(:disabled):not([aria-disabled="true"]),
+.pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+[data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]),
+#apply-coupon:not(:disabled):not([aria-disabled="true"]),
+#pq-add.btn:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--on-action);
+  background: var(--action);
+  border-color: var(--action);
+  box-shadow: none;
+}
+.btn.dark:hover:not(:disabled),
+.pc [data-card-cart] .btn:hover:not(:disabled),
+[data-card-cart] [data-add]:hover:not(:disabled),
+#pq-add.btn:hover:not(:disabled) {
+  background: var(--action);
+  border-color: var(--action);
+  filter: brightness(.92);
+  box-shadow: none;
+}
+
+/* Header utility icons stay quiet instead of appearing as blue gradient pills. */
+.acts .ib:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--ink);
+  background: var(--s1);
+  border: 1px solid var(--s2);
+  box-shadow: none;
+}
+.acts .ib:hover:not(:disabled) {
+  background: var(--s2);
+  box-shadow: none;
+}
+
+/* The active bottom tab follows the same black/white theme rule. */
+.dock a.on,
+.dock:has(.motion-dock-indicator) a.on {
+  background: var(--action);
+  color: var(--on-action);
+}
+.motion-dock-indicator { background: var(--action); }
+
+/* Replace blue accents across customer-facing pages with neutral ink. */
+.sh-head a, .sub, .catalog-filters summary, .pt:hover,
+.trust .ic, .in:focus, .empty .big {
+  color: var(--blue);
+}
+:focus-visible, :where(a, button, summary, select):focus-visible {
+  outline-color: var(--blue);
+}
+.search .in:focus, .in:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 12%, transparent);
+}
