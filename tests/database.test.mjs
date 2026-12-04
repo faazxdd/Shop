@@ -16,8 +16,12 @@ test('schema upgrade, ownership, checkout, stock, coupons and audit', async () =
  const checkout=()=>db.query(`select checkout_v8('Test Customer','+971501234567','Dubai',$1::jsonb,'test-key-123','SAVE10') r`,[items]);
  await db.exec(`set role anon`);
  assert.equal((await db.query('select * from public_products')).rows.length,1);
- const viewOptions = (await db.query(`select reloptions from pg_class where oid='public.public_products'::regclass`)).rows[0].reloptions;
- assert.ok(viewOptions.includes('security_barrier=true'));
+ const projection = (await db.query(`select relkind,relrowsecurity from pg_class where oid='public.public_products'::regclass`)).rows[0];
+ assert.equal(projection.relkind, 'r');
+ assert.equal(projection.relrowsecurity, true);
+ assert.equal((await db.query(`select count(*)::int n from information_schema.columns where table_schema='public' and table_name='public_products' and column_name='purchase_price'`)).rows[0].n, 0);
+ assert.equal((await db.query('select stock_status from public_products')).rows[0].stock_status, 'low_stock');
+ await assert.rejects(db.query(`insert into public_products(id,name) values(gen_random_uuid(),'Injected')`), /permission|row-level security/i);
  await assert.rejects(db.query('select purchase_price from products'));
  await assert.rejects(db.query('select * from coupons'));
  await assert.rejects(checkout(),/permission denied/);
@@ -39,6 +43,21 @@ test('schema upgrade, ownership, checkout, stock, coupons and audit', async () =
  assert.equal(Number((await db.query('select unit_cost from admin_order_costs')).rows[0].unit_cost),40);
  assert.ok((await db.query('select * from audit_logs')).rows.length>0);
  await assert.rejects(db.query('delete from audit_logs'));
+ await db.query(`select admin_stock_move($1,'adjust',0,'Projection stock test')`,[product.id]);
+ await db.exec(`reset role; set role anon`);
+ assert.equal((await db.query('select stock_status from public_products where id=$1',[product.id])).rows[0].stock_status,'out_of_stock');
+ await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)`);
+ await db.query(`update products set status='draft' where id=$1`,[product.id]);
+ await db.exec(`reset role; set role anon`);
+ assert.equal((await db.query('select * from public_products where id=$1',[product.id])).rows.length,0);
+ await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)`);
+ await db.query(`update products set status='published' where id=$1`,[product.id]);
+ await db.query(`insert into categories(id,name) values('20000000-0000-0000-0000-000000000001','Projection category')`);
+ await db.query(`update products set category_id='20000000-0000-0000-0000-000000000001' where id=$1`,[product.id]);
+ await db.query(`update categories set name='Renamed category' where id='20000000-0000-0000-0000-000000000001'`);
+ await db.exec(`reset role; set role anon`);
+ assert.equal((await db.query('select category_name from public_products where id=$1',[product.id])).rows[0].category_name,'Renamed category');
+ await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)`);
  await assert.rejects(db.query(`select set_order_status($1,'cancelled')`,[order.order_id]),/already closed/);
  } finally { await db.close(); }
 });
