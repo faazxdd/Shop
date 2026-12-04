@@ -16,6 +16,8 @@ test('schema upgrade, ownership, checkout, stock, coupons and audit', async () =
  const checkout=()=>db.query(`select checkout_v8('Test Customer','+971501234567','Dubai',$1::jsonb,'test-key-123','SAVE10') r`,[items]);
  await db.exec(`set role anon`);
  assert.equal((await db.query('select * from public_products')).rows.length,1);
+ const viewOptions = (await db.query(`select reloptions from pg_class where oid='public.public_products'::regclass`)).rows[0].reloptions;
+ assert.ok(viewOptions.includes('security_barrier=true'));
  await assert.rejects(db.query('select purchase_price from products'));
  await assert.rejects(db.query('select * from coupons'));
  await assert.rejects(checkout(),/permission denied/);
