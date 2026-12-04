@@ -43,20 +43,20 @@ test('schema upgrade, ownership, checkout, stock, coupons and audit', async () =
  assert.equal(Number((await db.query('select unit_cost from admin_order_costs')).rows[0].unit_cost),40);
  assert.ok((await db.query('select * from audit_logs')).rows.length>0);
  await assert.rejects(db.query('delete from audit_logs'));
- await db.query(`select admin_stock_move($1,'adjust',0,'Projection stock test')`,[product.id]);
+ await db.query(`select admin_stock_move($1,'adjust',0,'Projection stock test')`,['10000000-0000-0000-0000-000000000001']);
  await db.exec(`reset role; set role anon`);
- assert.equal((await db.query('select stock_status from public_products where id=$1',[product.id])).rows[0].stock_status,'out_of_stock');
+ assert.equal((await db.query('select stock_status from public_products where id=$1',['10000000-0000-0000-0000-000000000001'])).rows[0].stock_status,'out_of_stock');
  await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)`);
- await db.query(`update products set status='draft' where id=$1`,[product.id]);
+ await db.query(`update products set status='draft' where id=$1`,['10000000-0000-0000-0000-000000000001']);
  await db.exec(`reset role; set role anon`);
- assert.equal((await db.query('select * from public_products where id=$1',[product.id])).rows.length,0);
+ assert.equal((await db.query('select * from public_products where id=$1',['10000000-0000-0000-0000-000000000001'])).rows.length,0);
  await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)`);
- await db.query(`update products set status='published' where id=$1`,[product.id]);
+ await db.query(`update products set status='published' where id=$1`,['10000000-0000-0000-0000-000000000001']);
  await db.query(`insert into categories(id,name) values('20000000-0000-0000-0000-000000000001','Projection category')`);
- await db.query(`update products set category_id='20000000-0000-0000-0000-000000000001' where id=$1`,[product.id]);
+ await db.query(`update products set category_id='20000000-0000-0000-0000-000000000001' where id=$1`,['10000000-0000-0000-0000-000000000001']);
  await db.query(`update categories set name='Renamed category' where id='20000000-0000-0000-0000-000000000001'`);
  await db.exec(`reset role; set role anon`);
- assert.equal((await db.query('select category_name from public_products where id=$1',[product.id])).rows[0].category_name,'Renamed category');
+ assert.equal((await db.query('select category_name from public_products where id=$1',['10000000-0000-0000-0000-000000000001'])).rows[0].category_name,'Renamed category');
  await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)`);
  await assert.rejects(db.query(`select set_order_status($1,'cancelled')`,[order.order_id]),/already closed/);
  } finally { await db.close(); }
