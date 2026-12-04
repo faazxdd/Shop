@@ -1,3 +1,5 @@
+create schema if not exists private;
+
 -- Count every guest-facing order verification request, not only failed lookups.
 -- This closes the success-path bypass in the order tracking/review RPCs.
 create or replace function private.rl_check_and_bump(p_misses integer)
