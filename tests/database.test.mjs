@@ -115,7 +115,7 @@ test('guest order verification rate limit counts successful requests', async () 
   assert.equal(tracked.length, 1);
   let row = (await db.query(`select attempts from order_tracking_attempts where client_key='198.51.100.44'`)).rows[0];
   assert.equal(row.attempts, 1);
-  const limiterMigration = await readFile('supabase/migrations/20261204025120_make_guest_rate_limit_atomic.sql','utf8');
+  const limiterMigration = await readFile('supabase/migrations/20261204030009_make_guest_rate_limit_atomic.sql','utf8');
   assert.match(limiterMigration, /where a\.attempts \+ excluded\.attempts <= 60/i);
   for (let i=0; i<59; i++) await db.query('select private.rl_check_and_bump(0)');
   await assert.rejects(db.query('select private.rl_check_and_bump(0)'), /Too many requests/);
