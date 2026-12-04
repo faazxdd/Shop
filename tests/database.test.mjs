@@ -105,6 +105,8 @@ test('guest order verification rate limit counts successful requests', async () 
   assert.equal(access.anon_private_usage, false);
   assert.equal(access.anon_private_exec, false);
   assert.equal(access.auth_private_exec, false);
+  assert.equal((await db.query(`select has_function_privilege('anon','public.submit_review(bigint,text,uuid,integer,text,text[])','EXECUTE') ok`)).rows[0].ok, true);
+  assert.equal((await db.query(`select has_function_privilege('authenticated','public.submit_review(bigint,text,uuid,integer,text,text[])','EXECUTE') ok`)).rows[0].ok, false);
   const denyPolicy = (await db.query(`select count(*)::int n from pg_policies
    where schemaname='public' and tablename='order_tracking_attempts'
    and policyname='order_tracking_attempts_deny_client_access'`)).rows[0].n;
