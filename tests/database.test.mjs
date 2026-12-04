@@ -86,10 +86,11 @@ test('guest order verification rate limit counts successful requests', async () 
   for (const f of (await readdir('supabase/migrations')).sort()) {
    await db.exec(await readFile('supabase/migrations/'+f,'utf8'));
   }
-  await db.exec(`insert into orders(customer_name,customer_phone,delivery_address,total,idempotency_key)
-   values('Rate Test','+971501234567','Dubai',100,'rate-test-key')`);
+  const created = await db.query(`insert into orders(customer_name,customer_phone,delivery_address,total,idempotency_key)
+   values('Rate Test','+971501234567','Dubai',100,'rate-test-key') returning order_number`);
   await db.query(`select set_config('request.headers',$1,false)`, [JSON.stringify({'cf-connecting-ip':'198.51.100.44'})]);
-  const tracked = (await db.query(`select track_orders('[{"n":"1","p":"+971501234567"}]'::jsonb) result`)).rows[0].result;
+  const orderNumber = String(created.rows[0].order_number);
+  const tracked = (await db.query('select track_orders($1::jsonb) result', [JSON.stringify([{n:orderNumber,p:'+971-50-123-4567'}])])).rows[0].result;
   assert.equal(tracked.length, 1);
   let row = (await db.query(`select attempts from order_tracking_attempts where client_key='198.51.100.44'`)).rows[0];
   assert.equal(row.attempts, 1);
