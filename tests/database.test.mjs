@@ -96,6 +96,13 @@ test('guest order verification rate limit counts successful requests', async () 
   assert.equal(row.attempts, 1);
   for (let i=0; i<59; i++) await db.query('select private.rl_check_and_bump(0)');
   await assert.rejects(db.query('select private.rl_check_and_bump(0)'), /Too many requests/);
+  const access = (await db.query(`select
+   has_schema_privilege('anon','private','USAGE') anon_private_usage,
+   has_function_privilege('anon','private.rl_check_and_bump(integer)','EXECUTE') anon_private_exec,
+   has_function_privilege('authenticated','private.rl_check_and_bump(integer)','EXECUTE') auth_private_exec`)).rows[0];
+  assert.equal(access.anon_private_usage, false);
+  assert.equal(access.anon_private_exec, false);
+  assert.equal(access.auth_private_exec, false);
  } finally {
   await db.close();
  }
