@@ -18,7 +18,7 @@ The production project is Supabase PostgreSQL 17.12 in Mumbai. Its migration his
 
 - Run `npm ci`, `npm run check`, `npm test`, and `npm run test:browser` locally/CI.
 - Open **the staging project's** SQL editor, verify its project reference, and execute the entire `supabase/migrations/20261124074217_commerce_v8.sql` file once. It has a transaction boundary; an error must roll the transaction back. Do not execute arbitrary fragments or re-run after success. This is an existing-schema upgrade, not an idempotent bootstrap.
-- Run `supabase/postflight.sql`. Run the Supabase Security Advisor and inspect the documented deliberate definer-view/RPC warnings in `SECURITY.md`.
+- Run `supabase/postflight.sql`. Confirm `public_products` is an RLS-enabled table containing only the public catalogue projection, then run the Supabase Security Advisor. Review intentional guest RPC warnings in `SECURITY.md`.
 - Test anonymous, customer A, customer B and administrator accounts through the real staging REST API. Verify: customer A cannot read B's order or costs; no customer can change prices, quantities, coupons or roles; staff is not automatically admin; public catalogues show published products only.
 - Test signup/confirmation/recovery, variant stock, uploads, CSV validation, coupon expiry/limits, free-delivery thresholds, order retry after network failure, cancel/reject release, fulfillment, completed cost reporting and PDF/print/share. Check old `place_order` clients still work.
 - Run simultaneous checkouts for the last unit and last coupon use. Local PostgreSQL concurrency tests cover this logic, but real PostgREST/Auth/Storage behavior must also pass.
