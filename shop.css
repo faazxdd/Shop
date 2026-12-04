@@ -576,3 +576,141 @@ body, .pc { font-family: var(--sp); }
     filter: none;
   }
 }
+
+
+/* FZ Cart premium neutral palette — visual color correction only; preserve layout and behavior. */
+:root {
+  --blue: var(--ink);
+  --action: #171717;
+  --on-action: #fff;
+  --accent-bg: #f1f1f1;
+  --showcase: #f7f7f7;
+  --btn-from: #171717;
+  --btn-to: #171717;
+  --btn-glow: transparent;
+  --btn-soft-bg: #f5f5f5;
+  --btn-soft-ink: #171717;
+  --btn-soft-line: #e5e5e5;
+}
+:root[data-shop-theme=dark] {
+  --blue: #f5f5f5;
+  --action: #fff;
+  --on-action: #111;
+  --accent-bg: #242424;
+  --showcase: #101010;
+  --btn-from: #fff;
+  --btn-to: #fff;
+  --btn-glow: transparent;
+  --btn-soft-bg: #202020;
+  --btn-soft-ink: #f5f5f5;
+  --btn-soft-line: #383838;
+}
+
+/* Remove blue/purple decorative washes without changing section dimensions. */
+body, .shell { background: var(--paper); }
+.shop-intro {
+  background: linear-gradient(135deg, var(--showcase), var(--paper) 92%);
+}
+:root[data-shop-theme=dark] .shop-intro {
+  background: linear-gradient(135deg, #151515, #050505 92%);
+}
+:where(a, button, summary, select):focus-visible {
+  outline-color: var(--ink);
+}
+.sh-head a, .sub, .catalog-filters summary, .fc span, .trust .ic {
+  color: var(--ink);
+}
+.fc:hover { border-color: var(--s4); }
+.pt:hover { color: var(--ink); }
+.empty .big { background: var(--accent-bg); color: var(--ink); }
+.in:focus, .search .in:focus {
+  border-color: var(--s4);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+/* Primary actions: black in light mode, white in dark mode. */
+.btn.dark:not(:disabled):not([aria-disabled="true"]),
+.acts .ib:not(:disabled):not([aria-disabled="true"]),
+.acts .btn.dark:not(:disabled):not([aria-disabled="true"]),
+.pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+[data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]),
+#apply-coupon:not(:disabled):not([aria-disabled="true"]),
+#pq-add.btn:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--on-action);
+  background: var(--action);
+  border: 1px solid var(--action);
+  box-shadow: none;
+  filter: none;
+}
+:root[data-shop-theme=dark] .btn.dark:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme=dark] .acts .ib:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme=dark] .acts .btn.dark:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme=dark] .pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme=dark] [data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme=dark] #apply-coupon:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme=dark] #pq-add.btn:not(:disabled):not([aria-disabled="true"]) {
+  color: #111;
+  background: #fff;
+  border-color: #fff;
+}
+
+/* Header utility circles remain understated neutral surfaces, not blue pills. */
+.acts .ib:not(:disabled):not([aria-disabled="true"]) {
+  border-radius: 50%;
+  background: #f3f3f3;
+  border-color: #e7e7e7;
+  color: #171717;
+}
+:root[data-shop-theme=dark] .acts .ib:not(:disabled):not([aria-disabled="true"]) {
+  background: #242424;
+  border-color: #383838;
+  color: #fff;
+}
+
+/* Active navigation follows the requested black/white theme contrast. */
+.nav a.on, .dock a.on, .chip.on {
+  background: #171717;
+  color: #fff;
+  border-color: #171717;
+}
+:root[data-shop-theme=dark] .nav a.on,
+:root[data-shop-theme=dark] .dock a.on,
+:root[data-shop-theme=dark] .chip.on {
+  background: #fff;
+  color: #111;
+  border-color: #fff;
+}
+.dock a.on > span, .dock a.on > svg { color: inherit; }
+.dock .motion-dock-indicator { background: var(--action); }
+:root[data-shop-theme=dark] .dock .motion-dock-indicator { background: #fff; }
+
+/* Hover and pressed states stay monochrome; no blue glow or gradient returns. */
+@media (hover: hover) and (pointer: fine) {
+  .btn.dark:hover:not(:disabled):not([aria-disabled="true"]),
+  .acts .ib:hover:not(:disabled):not([aria-disabled="true"]),
+  .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]),
+  #apply-coupon:hover:not(:disabled):not([aria-disabled="true"]),
+  #pq-add.btn:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: #333;
+    border-color: #333;
+    color: #fff;
+    box-shadow: none;
+    filter: none;
+  }
+  :root[data-shop-theme=dark] .btn.dark:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme=dark] .acts .ib:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme=dark] .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme=dark] [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme=dark] #apply-coupon:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme=dark] #pq-add.btn:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: #e8e8e8;
+    border-color: #e8e8e8;
+    color: #111;
+    box-shadow: none;
+    filter: none;
+  }
+}
+:is(.btn, .acts .ib):active:not(:disabled):not([aria-disabled="true"]) {
+  box-shadow: none;
+}
