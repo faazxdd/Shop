@@ -543,3 +543,36 @@ body, .pc { font-family: var(--sp); }
   color: #fff;
 }
 
+
+
+/* Customer request: adjust ONLY the product-card Add button; preserve the storefront design. */
+:root .pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+:root .pc [data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]) {
+  color: #fff;
+  background: #202020;
+  border-color: #202020;
+  box-shadow: none;
+}
+:root[data-shop-theme=dark] .pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme=dark] .pc [data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]) {
+  color: #171717;
+  background: #fff;
+  border-color: #fff;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  :root .pc [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: #333;
+    border-color: #333;
+    box-shadow: none;
+    filter: none;
+  }
+  :root[data-shop-theme=dark] .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme=dark] .pc [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: #e8e8e8;
+    border-color: #e8e8e8;
+    box-shadow: none;
+    filter: none;
+  }
+}
