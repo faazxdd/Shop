@@ -77,3 +77,25 @@ test('customer ownership, forged prices, discounts, legacy API and stock rollbac
  await assert.rejects(db.query(`select private.place_order('Customer','+971501234567','Dubai',$1::jsonb,'private-key')`,[items]),/permission/);
  }finally{await db.close()}
 });
+
+
+test('guest order verification rate limit counts successful requests', async () => {
+ const db = new PGlite();
+ try {
+  await db.exec(await readFile('tests/fixtures/production-schema.sql','utf8'));
+  for (const f of (await readdir('supabase/migrations')).sort()) {
+   await db.exec(await readFile('supabase/migrations/'+f,'utf8'));
+  }
+  await db.exec(`insert into orders(customer_name,customer_phone,delivery_address,total,idempotency_key)
+   values('Rate Test','+971501234567','Dubai',100,'rate-test-key')`);
+  await db.query(`select set_config('request.headers',$1,false)`, [JSON.stringify({'cf-connecting-ip':'198.51.100.44'})]);
+  const tracked = (await db.query(`select track_orders('[{"n":"1","p":"+971501234567"}]'::jsonb) result`)).rows[0].result;
+  assert.equal(tracked.length, 1);
+  let row = (await db.query(`select attempts from order_tracking_attempts where client_key='198.51.100.44'`)).rows[0];
+  assert.equal(row.attempts, 1);
+  for (let i=0; i<59; i++) await db.query('select private.rl_check_and_bump(0)');
+  await assert.rejects(db.query('select private.rl_check_and_bump(0)'), /Too many requests/);
+ } finally {
+  await db.close();
+ }
+});
