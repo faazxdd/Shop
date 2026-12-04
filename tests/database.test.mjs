@@ -2,11 +2,18 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
+async function applyTestMigrations(db) {
+ for (const dir of ['tests/fixtures/migrations','supabase/migrations']) {
+  for (const f of (await readdir(dir)).sort()) {
+   await db.exec(await readFile(`${dir}/${f}`,'utf8'));
+  }
+ }
+}
 test('schema upgrade, ownership, checkout, stock, coupons and audit', async () => {
  const db = new PGlite();
  try {
  await db.exec(await readFile('tests/fixtures/production-schema.sql','utf8'));
- for(const f of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/'+f,'utf8'));
+ await applyTestMigrations(db);
  await db.exec(`insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003');
  insert into profiles(id,role) values ('00000000-0000-0000-0000-000000000001','admin'),('00000000-0000-0000-0000-000000000002','customer'),('00000000-0000-0000-0000-000000000003','customer');
  insert into business_settings(id,delivery_charge) values(1,10);
@@ -66,7 +73,7 @@ test('customer ownership, forged prices, discounts, legacy API and stock rollbac
  const db=new PGlite();
  try{
  await db.exec(await readFile('tests/fixtures/production-schema.sql','utf8'));
- for(const f of (await readdir('supabase/migrations')).sort())await db.exec(await readFile('supabase/migrations/'+f,'utf8'));
+ await applyTestMigrations(db);
  await db.exec(`insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003');
  insert into profiles(id,role) values('00000000-0000-0000-0000-000000000001','admin'),('00000000-0000-0000-0000-000000000002','customer'),('00000000-0000-0000-0000-000000000003','customer');
  insert into business_settings(id,delivery_charge,free_delivery_above)values(1,15,150);
@@ -104,9 +111,7 @@ test('guest order verification rate limit counts successful requests', async () 
  const db = new PGlite();
  try {
   await db.exec(await readFile('tests/fixtures/production-schema.sql','utf8'));
-  for (const f of (await readdir('supabase/migrations')).sort()) {
-   await db.exec(await readFile('supabase/migrations/'+f,'utf8'));
-  }
+  await applyTestMigrations(db);
   const created = await db.query(`insert into orders(customer_name,customer_phone,delivery_address,total,idempotency_key)
    values('Rate Test','+971501234567','Dubai',100,'rate-test-key') returning order_number`);
   await db.query(`select set_config('request.headers',$1,false)`, [JSON.stringify({'cf-connecting-ip':'198.51.100.44'})]);
