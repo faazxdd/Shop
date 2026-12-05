@@ -138,7 +138,7 @@ test('WhatsApp order confirmation shares a branded PNG with dynamic order text',
  await expect.poll(() => page.evaluate(() => window.__sharedOrder?.type)).toBe('image/png');
  const shared = await page.evaluate(() => window.__sharedOrder);
  expect(shared.name).toContain('FZ-Cart-Order-1001');
- expect(shared.text).toContain('Order #1001');
+ expect(shared.text).toContain('Your order #1001 has been received.');
  expect(shared.text).toContain('QA Customer');
  expect(shared.text).toContain('AED');
 });
