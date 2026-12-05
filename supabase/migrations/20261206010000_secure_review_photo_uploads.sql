@@ -5,6 +5,75 @@ begin;
 -- server-only Storage key for uploads. Existing product-image policies are untouched.
 drop policy if exists "review photos upload" on storage.objects;
 
+-- Track guest uploads by order/product so one verified purchase cannot be used
+-- to flood the public bucket. Only the security-definer RPC can touch this table.
+create table if not exists private.review_photo_upload_limits (
+  order_id uuid not null references public.orders(id) on delete cascade,
+  product_id uuid not null,
+  window_start timestamptz not null,
+  attempts integer not null check (attempts between 1 and 3),
+  primary key (order_id, product_id)
+);
+alter table private.review_photo_upload_limits enable row level security;
+revoke all on table private.review_photo_upload_limits from public, anon, authenticated;
+
+create or replace function public.authorize_review_photo_upload(
+  p_order_number bigint,
+  p_phone text,
+  p_product_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_order public.orders%rowtype;
+  v_digits text;
+  v_bucket timestamptz;
+  v_attempts integer;
+begin
+  if p_order_number is null or p_product_id is null then return false; end if;
+  v_digits := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  if length(v_digits) < 7 then return false; end if;
+
+  select * into v_order
+  from public.orders o
+  where o.order_number = p_order_number
+    and right(regexp_replace(coalesce(o.customer_phone, ''), '\D', '', 'g'), 9) = right(v_digits, 9)
+  for share;
+
+  if not found or v_order.status <> 'completed' then return false; end if;
+  if not exists (
+    select 1 from public.order_items i
+    where i.order_id = v_order.id and i.product_id = p_product_id
+  ) then return false; end if;
+  if exists (
+    select 1 from public.reviews r
+    where r.order_id = v_order.id and r.product_id = p_product_id
+  ) then return false; end if;
+
+  v_bucket := to_timestamp(floor(extract(epoch from now()) / 600) * 600);
+  insert into private.review_photo_upload_limits as a
+    (order_id, product_id, window_start, attempts)
+  values (v_order.id, p_product_id, v_bucket, 1)
+  on conflict (order_id, product_id)
+  do update set
+    window_start = excluded.window_start,
+    attempts = case
+      when a.window_start = excluded.window_start then a.attempts + 1
+      else 1
+    end
+  where a.window_start <> excluded.window_start or a.attempts < 3
+  returning attempts into v_attempts;
+
+  return found;
+end
+$function$;
+
+revoke execute on function public.authorize_review_photo_upload(bigint,text,uuid) from public, authenticated;
+grant execute on function public.authorize_review_photo_upload(bigint,text,uuid) to anon;
+
 create or replace function public.submit_review(
   p_order_number bigint,
   p_phone text,
