@@ -57,10 +57,13 @@ function isJpeg(bytes: Uint8Array): boolean {
   return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
 
-async function verifyOrderProduct(orderNumber: string, phone: string, productId: string): Promise<string | null> {
+async function verifyOrderProduct(orderNumber: string, phone: string, productId: string, clientIp: string | null): Promise<string | null> {
+  const headers = apiHeaders(PUBLISHABLE_KEY, "application/json");
+  // Supabase/Cloudflare supplies this address; browsers cannot set this header.
+  if (clientIp && /^[0-9a-fA-F:.]+$/.test(clientIp)) headers.set("cf-connecting-ip", clientIp);
   const response = await fetch(PROJECT_URL + "/rest/v1/rpc/authorize_review_photo_upload", {
     method: "POST",
-    headers: apiHeaders(PUBLISHABLE_KEY, "application/json"),
+    headers,
     body: JSON.stringify({
       p_order_number: orderNumber,
       p_phone: phone,
@@ -107,7 +110,7 @@ Deno.serve(async (req: Request) => {
 
     // This RPC validates order number + phone, completed status and product membership.
     // It also applies the existing per-IP guest-request rate limit.
-    const orderId = await verifyOrderProduct(orderNumber, phone, productId);
+    const orderId = await verifyOrderProduct(orderNumber, phone, productId, req.headers.get('cf-connecting-ip'));
     if (!orderId) return json(req, { error: "This order cannot upload a photo for that product." }, 403);
 
     // Use the random internal order UUID, not the sequential public order number.
