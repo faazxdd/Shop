@@ -173,3 +173,57 @@ test('checkout and quote enforce the server-side maximum of 10 units per product
   await db.close();
  }
 });
+
+test('guest review photo uploads require a completed matching order and server-created Storage object', async () => {
+ const db = new PGlite();
+ try {
+  await db.exec(await readFile('tests/fixtures/production-schema.sql','utf8'));
+  await applyTestMigrations(db);
+  const orderId='30000000-0000-0000-0000-000000000001';
+  const productId='40000000-0000-0000-0000-000000000001';
+  const photoId='50000000-0000-0000-0000-000000000001';
+  const phone='+971501234567';
+  const path=orderId+'/'+productId+'/'+photoId+'.jpg';
+  const setup =
+    "insert into public.products(id,name,selling_price,purchase_price,quantity,status) values ('"+productId+"','Review photo product',100,40,1,'published');"+
+    "insert into public.orders(id,order_number,customer_name,customer_phone,status,total,idempotency_key) values ('"+orderId+"',1001,'Test Customer','"+phone+"','completed',100,'review-photo-order-1');"+
+    "insert into public.order_items(order_id,product_id,product_name,unit_price,quantity,line_total) values ('"+orderId+"','"+productId+"','Review photo product',100,1,100);";
+  await db.exec(setup);
+
+  await db.exec("set role anon; select set_config('request.headers','{}',false)");
+  const a1=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
+  const a2=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
+  const a3=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
+  const a4=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
+  assert.deepEqual([a1,a2,a3,a4],[orderId,orderId,orderId,null]);
+
+  await assert.rejects(
+    db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,$2::jsonb)",[path,JSON.stringify({mimetype:'image/jpeg'})]),
+    /row-level security|permission denied/i
+  );
+
+  await db.exec("reset role");
+  await db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,$2::jsonb)",[path,JSON.stringify({mimetype:'image/jpeg'})]);
+  await db.exec("set role anon; select set_config('request.headers','{}',false)");
+
+  const invalid=(await db.query(
+    "select public.submit_review(1001,$1,$2,5,'Good product',ARRAY[$3::text]) result",
+    [phone,productId,'30000000-0000-0000-0000-000000000099/'+productId+'/'+photoId+'.jpg']
+  )).rows[0].result;
+  assert.deepEqual(invalid,{ok:false,error:'invalid_photo'});
+
+  const valid=(await db.query(
+    "select public.submit_review(1001,$1,$2,5,'Good product',ARRAY[$3::text]) result",
+    [phone,productId,path]
+  )).rows[0].result;
+  assert.deepEqual(valid,{ok:true});
+
+  await db.exec("reset role; set role authenticated");
+  await assert.rejects(
+    db.query("select public.authorize_review_photo_upload(1001,$1,$2)",[phone,productId]),
+    /permission denied/i
+  );
+ } finally {
+  await db.close();
+ }
+});
