@@ -141,3 +141,35 @@ test('guest order verification rate limit counts successful requests', async () 
   await db.close();
  }
 });
+
+
+test('checkout and quote enforce the server-side maximum of 10 units per product', async () => {
+ const db = new PGlite();
+ try {
+  await db.exec(await readFile('tests/fixtures/production-schema.sql','utf8'));
+  await applyTestMigrations(db);
+  const userId='60000000-0000-0000-0000-000000000001';
+  const productId='70000000-0000-0000-0000-000000000001';
+  await db.exec(
+    "insert into auth.users values ('"+userId+"');"+
+    "insert into public.profiles(id,role) values ('"+userId+"','customer');"+
+    "insert into public.business_settings(id,delivery_charge) values (1,0);"+
+    "insert into public.products(id,name,selling_price,purchase_price,quantity,status) values ('"+productId+"','Quantity cap product',100,40,20,'published');"
+  );
+  const items11=JSON.stringify([{product_id:productId,quantity:11}]);
+  const items10=JSON.stringify([{product_id:productId,quantity:10}]);
+  await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+userId+"',false)");
+  await assert.rejects(
+    db.query("select public.quote_order($1::jsonb,null)",[items11]),
+    /Invalid quantity/
+  );
+  await assert.rejects(
+    db.query("select public.checkout_v8('Test Customer','+971501234567','Dubai',$1::jsonb,'quantity-cap-11',null)",[items11]),
+    /Maximum quantity per product is 10/
+  );
+  const quote=(await db.query("select public.quote_order($1::jsonb,null) result",[items10])).rows[0].result;
+  assert.equal(Number(quote.subtotal),1000);
+ } finally {
+  await db.close();
+ }
+});
