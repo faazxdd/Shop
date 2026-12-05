@@ -24,3 +24,29 @@
   .admin-body .admin-top { padding-inline: 12px; }
   .admin-body #top-title { min-width: 0; overflow-wrap: anywhere; }
 }
+
+
+/* Actionable, accessible new-order alert. */
+.order-alert {
+  position: fixed;
+  z-index: 120;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom) + 12px);
+  max-width: min(560px, calc(100% - 24px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px #0003;
+}
+.order-alert[hidden] { display: none; }
+.order-alert strong { flex: 1 1 180px; }
+.order-alert .btn { min-height: 44px; }
+@media (min-width: 900px) {
+  .order-alert { bottom: 20px; right: 20px; }
+}
