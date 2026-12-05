@@ -778,19 +778,14 @@ body, .shell { background: var(--paper); }
   border: 1px solid var(--dock-surface);
 }
 
-/* Consistent neutral secondary controls; primary actions remain high-contrast. */
-:is(.btn, .acts .ib):not(:disabled):not([aria-disabled="true"]):not(.dark) {
-  background: var(--control-soft);
-  color: var(--control-soft-ink);
-  border-color: var(--control-soft-line);
-}
+/* Consistent neutral secondary icon controls; preserve existing primary button treatments. */
 .acts .ib:not(:disabled):not([aria-disabled="true"]) {
   background: var(--control-soft);
   color: var(--control-soft-ink);
   border-color: var(--control-soft-line);
 }
 @media (hover: hover) and (pointer: fine) {
-  :is(.btn, .acts .ib):not(:disabled):not([aria-disabled="true"]):not(.dark):hover {
+  .acts .ib:not(:disabled):not([aria-disabled="true"]):hover {
     background: var(--s1);
     color: var(--ink);
     border-color: var(--s4);
