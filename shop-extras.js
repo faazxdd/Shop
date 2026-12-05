@@ -1,9 +1,9 @@
 /* Shop extras: rating + "N sold" on product cards, reviews and "Similar products" inside the product sheet. */
 (function(){
 'use strict';
-var U='https://gcmudhejegesvwdpkkdy.supabase.co';
-var K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjbXVkaGVqZWdlc3Z3ZHBra2R5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDA0MjgsImV4cCI6MjExMDUxNjQyOH0.tVmMPquala5XtrCqztjUEoeDQYWAk4PJcnk515WoBKg';
-var HD={'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K};
+var U=SUPABASE_URL;
+var K=SUPABASE_ANON_KEY;
+var HD={'Content-Type':'application/json',apikey:K};
 function rpc(fn,body){return fetch(U+'/rest/v1/rpc/'+fn,{method:'POST',headers:HD,body:JSON.stringify(body)}).then(function(r){return r.ok?r.json():null})}
 function get(path){return fetch(U+'/rest/v1/'+path,{headers:HD}).then(function(r){return r.ok?r.json():[]})}
 function el(tag,props,kids){

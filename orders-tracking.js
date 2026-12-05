@@ -1,8 +1,8 @@
 /* orders.html: shows shipment status / tracking for items shipped separately. */
 (function(){
 'use strict';
-var U='https://gcmudhejegesvwdpkkdy.supabase.co';
-var K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjbXVkaGVqZWdlc3Z3ZHBra2R5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDA0MjgsImV4cCI6MjExMDUxNjQyOH0.tVmMPquala5XtrCqztjUEoeDQYWAk4PJcnk515WoBKg';
+var U=SUPABASE_URL;
+var K=SUPABASE_ANON_KEY;
 var list=document.getElementById('list');
 if(!list)return;
 var cache={};
@@ -47,7 +47,7 @@ function inject(){
       if(c&&Date.now()-c.t<45000){draw(card,c.items);return}
       if(c&&c.busy)return;
       cache[n]={t:0,items:[],busy:true};
-      fetch(U+'/rest/v1/rpc/order_shipments',{method:'POST',headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K},body:JSON.stringify({p_order_number:String(n),p_phone:p})})
+      fetch(U+'/rest/v1/rpc/order_shipments',{method:'POST',headers:{'Content-Type':'application/json',apikey:K},body:JSON.stringify({p_order_number:String(n),p_phone:p})})
         .then(function(r){return r.ok?r.json():[]}).then(function(d){
           cache[n]={t:Date.now(),items:Array.isArray(d)?d:[],busy:false};
           var live=list.querySelector('.order-card[data-n="'+n+'"]');
