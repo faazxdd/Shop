@@ -634,9 +634,88 @@
     tone.stop(now + 0.56);
   }
 
+  let stopOrderAlerts;
+
   function startRealtime() {
-    refreshBadge();
+    stopOrderAlerts?.();
+    void refreshBadge();
+    const alert = $('#order-alert');
+    const message = $('#order-alert-message');
+    const view = $('#view-new-order');
     const sound = $('#order-sound');
+    const pending = new Map();
+    const seen = new Set();
+    const startedAt = Date.now();
+    let stopped = false;
+    let polling = false;
+
+    function renderAlert() {
+      const order = pending.values().next().value;
+      alert.hidden = !order;
+      const remaining = pending.size - 1;
+      message.textContent = order
+        ? `New order #${order.order_number}${remaining ? ` (+${remaining} more)` : ''}`
+        : '';
+    }
+
+    function refreshOrders() {
+      void refreshBadge();
+      if (currentTab === 'orders' && reloadList) reloadList();
+    }
+
+    function notify(order) {
+      if (stopped || !order?.id || seen.has(order.id)) return;
+      seen.add(order.id);
+      pending.set(order.id, order);
+      renderAlert();
+      orderChime();
+      try { navigator.vibrate?.(120); } catch { /* vibration is optional */ }
+      refreshOrders();
+    }
+
+    // Realtime is primary; a bounded foreground poll catches missed events.
+    async function pollOrders() {
+      if (stopped || polling || document.hidden) return;
+      polling = true;
+      try {
+        const since = new Date(startedAt - 1500).toISOString();
+        const { data, error } = await sb.from('orders')
+          .select('id,order_number,created_at')
+          .gte('created_at', since)
+          .order('created_at', { ascending: true })
+          .limit(50);
+        if (error || stopped || !Array.isArray(data)) return;
+        for (const order of data) notify(order);
+      } catch (error) {
+        console.warn('Order fallback poll failed', error);
+      } finally {
+        polling = false;
+      }
+    }
+
+    $('#dismiss-order-alert').onclick = () => {
+      const first = pending.keys().next().value;
+      if (first) pending.delete(first);
+      renderAlert();
+    };
+
+    view.onclick = () => withBusy(view, async () => {
+      const id = pending.keys().next().value;
+      if (!id) return;
+      try {
+        const order = throwIfError(await sb.from('orders')
+          .select('*, order_items(*)').eq('id', id).single());
+        if (stopped) return;
+        showTab('orders');
+        orderDetail(order, refreshOrders);
+        pending.delete(id);
+        renderAlert();
+      } catch (error) {
+        if (!stopped) toast(errMsg(error), 'error');
+      }
+    });
+
+    sound.setAttribute('aria-checked', String(audio?.state === 'running'));
     sound.onclick = async () => {
       sound.disabled = true;
       try {
@@ -647,33 +726,37 @@
           orderChime();
         }
       } catch { toast('Sound could not be enabled on this device', 'error'); }
-      const enabled = audio?.state === 'running';
-      sound.setAttribute('aria-checked', String(enabled));
+      sound.setAttribute('aria-checked', String(audio?.state === 'running'));
       sound.disabled = false;
     };
-    sb.channel('admin-orders')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, payload => {
-        const o = payload.new;
-        toast(`New order #${o.order_number} received`, 'success');   // total is filled in a moment later
-        try { if (navigator.vibrate) navigator.vibrate(120); } catch { /* ignore */ }
-        orderChime();
-        refreshBadge();
-        if (currentTab === 'orders' && reloadList) reloadList();
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, () => {
-        refreshBadge();
-        if (currentTab === 'orders' && reloadList) reloadList();
-      })
-      .subscribe((status, err) => {
-        if (status === 'SUBSCRIBED') {
-          refreshBadge();
-          if (currentTab === 'orders' && reloadList) reloadList();
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          console.warn('Orders realtime connection issue', status, err);
-          if (!$('#app-view')?.hidden) toast('Live order updates interrupted. Refresh Orders to check new orders.', 'error');
+
+    const channel = sb.channel('admin-orders')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, payload => notify(payload.new))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, refreshOrders)
+      .subscribe((status, error) => {
+        if (status === 'SUBSCRIBED') refreshOrders();
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('Orders realtime connection issue', status, error);
         }
       });
+
+    const timer = setInterval(pollOrders, 30000);
+    document.addEventListener('visibilitychange', pollOrders);
+    void pollOrders();
+
+    stopOrderAlerts = () => {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', pollOrders);
+      alert.hidden = true;
+      pending.clear();
+      void sb.removeChannel(channel);
+    };
   }
 
+  sb.auth.onAuthStateChange(event => {
+    if (event === 'SIGNED_OUT') stopOrderAlerts?.();
+  });
   (window.onAdminReady = window.onAdminReady || []).push(startRealtime);
 })();
