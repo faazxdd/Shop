@@ -25,13 +25,13 @@ create table public.order_tracking_attempts (client_key text NOT NULL, window_st
 create table public.orders (id uuid NOT NULL DEFAULT gen_random_uuid(), order_number bigint NOT NULL DEFAULT nextval('order_number_seq'::regclass), customer_name text NOT NULL, customer_phone text NOT NULL, delivery_address text, status text NOT NULL DEFAULT 'pending'::text, total numeric(12,2) NOT NULL DEFAULT 0, idempotency_key text NOT NULL, created_at timestamp with time zone NOT NULL DEFAULT now(), updated_at timestamp with time zone NOT NULL DEFAULT now(), fulfillment_step text, request_hash text);
 create table public.reviews (
   id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references public.orders(id) on delete cascade,
+  order_id uuid not null,
   display_name text not null,
   rating integer not null check (rating between 1 and 5),
   comment text not null check (length(comment) between 3 and 500),
   approved boolean not null default false,
   created_at timestamptz not null default now(),
-  product_id uuid references public.products(id) on delete set null,
+  product_id uuid,
   product_name text,
   photos text[] not null default '{}'::text[] check (cardinality(photos) <= 3),
   constraint reviews_display_name_check check (length(display_name) between 1 and 60),
