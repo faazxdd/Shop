@@ -714,3 +714,109 @@ body, .shell { background: var(--paper); }
 :is(.btn, .acts .ib):active:not(:disabled):not([aria-disabled="true"]) {
   box-shadow: none;
 }
+
+
+/* FZ Cart theme contrast patch: keep bottom navigation icons visible in both themes. */
+:root {
+  --dock-surface: #ffffff;
+  --dock-line: #e5e5e5;
+  --dock-muted: #666666;
+  --dock-indicator: #171717;
+  --dock-indicator-ink: #ffffff;
+  --control-soft: #f3f4f6;
+  --control-soft-ink: #262626;
+  --control-soft-line: #e5e7eb;
+}
+:root[data-shop-theme="dark"] {
+  --dock-surface: #101010;
+  --dock-line: #333333;
+  --dock-muted: #a3a3a3;
+  --dock-indicator: #ffffff;
+  --dock-indicator-ink: #111111;
+  --control-soft: #242424;
+  --control-soft-ink: #f5f5f5;
+  --control-soft-line: #3b3b3b;
+}
+.dock {
+  position: fixed;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--dock-surface) 94%, transparent);
+  border-top-color: var(--dock-line);
+}
+.dock a {
+  z-index: 1;
+  color: var(--dock-muted);
+  background: transparent;
+}
+.dock a.on {
+  background: var(--dock-indicator);
+  color: var(--dock-indicator-ink);
+}
+.dock:has(.motion-dock-indicator) a.on {
+  background: transparent;
+  color: var(--dock-indicator-ink);
+}
+.dock .motion-dock-indicator {
+  z-index: 0;
+  background: var(--dock-indicator);
+}
+.dock a > svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: currentColor;
+  stroke: currentColor;
+}
+.dock a > span { color: currentColor; }
+.dock .cnt {
+  z-index: 2;
+  background: #b42318;
+  color: #ffffff;
+  border: 1px solid var(--dock-surface);
+}
+
+/* Consistent neutral secondary icon controls; preserve existing primary button treatments. */
+.acts .ib:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--control-soft);
+  color: var(--control-soft-ink);
+  border-color: var(--control-soft-line);
+}
+@media (hover: hover) and (pointer: fine) {
+  .acts .ib:not(:disabled):not([aria-disabled="true"]):hover {
+    background: var(--s1);
+    color: var(--ink);
+    border-color: var(--s4);
+  }
+}
+
+
+/* Regression guard: keep product-card Add CTAs on their original gradient, not the flat global action fill. */
+:root .pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+:root .pc [data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]) {
+  color: #fff;
+  background: linear-gradient(135deg, var(--btn-from), var(--btn-to));
+  border: 1px solid transparent;
+  box-shadow: 0 6px 18px var(--btn-glow);
+}
+:root[data-shop-theme="dark"] .pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme="dark"] .pc [data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]) {
+  color: #111;
+  background: linear-gradient(135deg, #fff, #ededed);
+  border-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  :root .pc [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: linear-gradient(135deg, var(--btn-from), var(--btn-to));
+    filter: brightness(1.08);
+    box-shadow: 0 8px 22px var(--btn-glow);
+  }
+  :root[data-shop-theme="dark"] .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme="dark"] .pc [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: linear-gradient(135deg, #fff, #ededed);
+    filter: brightness(1.04);
+  }
+}
