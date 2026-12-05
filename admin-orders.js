@@ -408,6 +408,243 @@
       ? 'Could not open the share sheet, so the bill PDF was downloaded instead.'
       : 'Sharing files is not supported on this browser, so the bill PDF was downloaded. You can send it from your downloads.', 'success');
   }
+
+  /* ---------- Premium WhatsApp order confirmation image ---------- */
+  function canvasRoundRect(ctx, x, y, w, h, r, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+
+  function canvasWrap(ctx, value, x, y, maxWidth, lineHeight, maxLines = 3) {
+    const words = String(value || '').split(/\s+/).filter(Boolean);
+    let line = '', lines = [];
+    for (const word of words) {
+      const next = line ? line + ' ' + word : word;
+      if (ctx.measureText(next).width > maxWidth && line) {
+        lines.push(line); line = word;
+      } else line = next;
+    }
+    if (line) lines.push(line);
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      let last = lines[maxLines - 1];
+      while (last.length && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+      lines[maxLines - 1] = last + '…';
+    }
+    lines.forEach((lineText, index) => ctx.fillText(lineText, x, y + index * lineHeight));
+    return lines.length;
+  }
+
+  function loadOrderCardImage(url) {
+    return new Promise(resolve => {
+      if (!url) return resolve(null);
+      let parsed;
+      try { parsed = new URL(url, location.href); } catch { return resolve(null); }
+      if (!['http:', 'https:', 'data:'].includes(parsed.protocol)) return resolve(null);
+      const img = new Image();
+      if (parsed.protocol !== 'data:') img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = parsed.href;
+    });
+  }
+
+  async function buildOrderConfirmationImage(o, shop) {
+    const items = o.order_items || [];
+    const shown = items.slice(0, 8);
+    let productImages = new Map();
+    const ids = [...new Set(items.map(item => item.product_id).filter(Boolean))];
+    if (ids.length) {
+      try {
+        const products = throwIfError(await sb.from('products').select('id,images').in('id', ids));
+        productImages = new Map(products.map(product => [product.id, product.images?.[0] || '']));
+      } catch (error) {
+        console.warn('Order confirmation: product photos could not be loaded', error);
+      }
+    }
+    const [logo, ...photos] = await Promise.all([
+      loadOrderCardImage(new URL('icons/logo.png', location.href).href),
+      ...shown.map(item => loadOrderCardImage(productImages.get(item.product_id)))
+    ]);
+
+    const address = String(o.delivery_address || 'Not provided');
+    const addressLines = Math.max(1, Math.ceil(address.length / 54));
+    const width = 1080, rowHeight = 148, top = 560;
+    const height = Math.max(1480, top + shown.length * rowHeight + 590 + Math.min(addressLines, 3) * 42);
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas is unavailable on this device');
+
+    ctx.fillStyle = '#080808'; ctx.fillRect(0, 0, width, height);
+    canvasRoundRect(ctx, 38, 38, width - 76, height - 76, 34, '#111111', '#3a3a3a');
+
+    if (logo) {
+      const scale = Math.min(300 / logo.width, 118 / logo.height);
+      const w = logo.width * scale, h = logo.height * scale;
+      ctx.drawImage(logo, (width - w) / 2, 78 + (118 - h) / 2, w, h);
+    } else {
+      ctx.fillStyle = '#ffffff'; ctx.font = '800 64px Arial'; ctx.textAlign = 'center';
+      ctx.fillText('FZ CART', width / 2, 160);
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#bdbdbd'; ctx.font = '600 20px Arial';
+    ctx.fillText('YOUR ORDER, OUR PRIORITY', width / 2, 232);
+    ctx.strokeStyle = '#444444'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(100, 278); ctx.lineTo(width - 100, 278); ctx.stroke();
+
+    const statusText = o.status === 'completed' ? 'ORDER DELIVERED'
+      : o.status === 'confirmed' || o.status === 'processing' ? 'ORDER CONFIRMED'
+      : o.status === 'cancelled' || o.status === 'rejected' ? 'ORDER UPDATE'
+      : 'ORDER RECEIVED';
+    ctx.fillStyle = '#ffffff'; ctx.font = '800 46px Arial';
+    ctx.fillText(statusText, width / 2, 365);
+    ctx.fillStyle = '#c7c7c7'; ctx.font = '26px Arial';
+    ctx.fillText('Thank you for shopping with FZ Cart', width / 2, 415);
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 28px Arial';
+    ctx.fillText('ORDER #' + String(o.order_number), width / 2, 475);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 27px Arial';
+    ctx.fillText('ORDER SUMMARY', 94, 525);
+    let y = top;
+    shown.forEach((item, index) => {
+      canvasRoundRect(ctx, 82, y, 916, 126, 18, '#1c1c1c', '#383838');
+      canvasRoundRect(ctx, 98, y + 11, 104, 104, 12, '#ffffff');
+      const photo = photos[index];
+      if (photo) {
+        const scale = Math.min(88 / photo.width, 88 / photo.height);
+        const w = photo.width * scale, h = photo.height * scale;
+        ctx.drawImage(photo, 106 + (88 - w) / 2, y + 19 + (88 - h) / 2, w, h);
+      } else {
+        ctx.fillStyle = '#111111'; ctx.font = '700 26px Arial'; ctx.textAlign = 'center';
+        ctx.fillText(String(item.product_name || 'Item').trim().slice(0, 2).toUpperCase(), 150, y + 76);
+        ctx.textAlign = 'left';
+      }
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 25px Arial';
+      canvasWrap(ctx, item.product_name || 'Product', 230, y + 48, 520, 31, 2);
+      ctx.fillStyle = '#bdbdbd'; ctx.font = '21px Arial';
+      ctx.fillText('Quantity: ' + (Number(item.quantity) || 0), 230, y + 94);
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 25px Arial'; ctx.textAlign = 'right';
+      ctx.fillText(money(item.line_total ?? (Number(item.quantity) * Number(item.unit_price))), 970, y + 72);
+      ctx.textAlign = 'left';
+      y += rowHeight;
+    });
+    if (items.length > shown.length) {
+      ctx.fillStyle = '#bdbdbd'; ctx.font = '21px Arial';
+      ctx.fillText('+ ' + (items.length - shown.length) + ' more item(s)', 96, y - 14);
+    }
+
+    y += 20;
+    const subtotal = o.subtotal ?? items.reduce((sum, item) => sum + (Number(item.line_total) || 0), 0);
+    const rows = [
+      ['Subtotal', money(subtotal)],
+      ['Discount', '−' + money(o.discount_total || 0)],
+      ['Delivery', money(o.delivery_charge || 0)]
+    ];
+    rows.forEach(([label, value]) => {
+      ctx.fillStyle = '#bdbdbd'; ctx.font = '23px Arial'; ctx.textAlign = 'left';
+      ctx.fillText(label, 100, y);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right';
+      ctx.fillText(value, 980, y);
+      y += 48;
+    });
+    ctx.strokeStyle = '#555555'; ctx.beginPath(); ctx.moveTo(96, y - 14); ctx.lineTo(984, y - 14); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '800 31px Arial'; ctx.textAlign = 'left';
+    ctx.fillText('TOTAL', 100, y + 32);
+    ctx.font = '800 38px Arial'; ctx.textAlign = 'right';
+    ctx.fillText(money(o.total), 980, y + 34);
+
+    y += 112;
+    ctx.strokeStyle = '#444444'; ctx.beginPath(); ctx.moveTo(96, y - 28); ctx.lineTo(984, y - 28); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = '700 25px Arial';
+    ctx.fillText('DELIVERY INFORMATION', 100, y + 12);
+    y += 62;
+    const detailRows = [
+      ['Customer', o.customer_name || 'Customer'],
+      ['Phone', o.customer_phone || 'Not provided'],
+      ['Address', address],
+      ['Payment', o.payment_method || o.payment_type || 'Not specified']
+    ];
+    for (const [label, value] of detailRows) {
+      ctx.fillStyle = '#a8a8a8'; ctx.font = '21px Arial'; ctx.textAlign = 'left';
+      ctx.fillText(label.toUpperCase(), 100, y);
+      ctx.fillStyle = '#ffffff'; ctx.font = '22px Arial';
+      const count = canvasWrap(ctx, value, 330, y, 620, 30, label === 'Address' ? 3 : 2);
+      y += Math.max(44, count * 30 + 10);
+    }
+
+    y = Math.max(y + 30, height - 155);
+    ctx.strokeStyle = '#444444'; ctx.beginPath(); ctx.moveTo(96, y - 35); ctx.lineTo(984, y - 35); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = '800 27px Arial';
+    ctx.fillText('THANK YOU FOR CHOOSING FZ CART', width / 2, y + 12);
+    ctx.fillStyle = '#a8a8a8'; ctx.font = '20px Arial';
+    ctx.fillText('SHOP WITH CONFIDENCE. SHOP WITH FZ CART.', width / 2, y + 52);
+
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(file => file ? resolve(file) : reject(new Error('Could not export the order image')), 'image/png');
+    });
+    return new File([blob], 'FZ-Cart-Order-' + String(o.order_number).replace(/[^a-z0-9_-]/gi, '') + '.png', { type: 'image/png' });
+  }
+
+  function orderConfirmationMessage(o, shop) {
+    const rows = (o.order_items || []).map(item =>
+      '• ' + item.product_name + ' × ' + item.quantity + ' — ' + money(item.line_total)
+    );
+    return [
+      'Hello ' + (o.customer_name || 'there') + ',',
+      'Thank you for choosing ' + (shop.business_name || 'FZ Cart') + '!',
+      '',
+      'Your order #' + o.order_number + ' has been received.',
+      ...rows,
+      '',
+      'Subtotal: ' + money(o.subtotal ?? (o.order_items || []).reduce((sum, item) => sum + Number(item.line_total || 0), 0)),
+      'Delivery: ' + money(o.delivery_charge || 0),
+      'Total: ' + money(o.total),
+      'Delivery address: ' + (o.delivery_address || 'To be confirmed'),
+      'Payment: ' + (o.payment_method || o.payment_type || 'To be confirmed'),
+      '',
+      'We will keep you updated on your order.',
+      'FZ CART — YOUR ORDER, OUR PRIORITY'
+    ].join('\n');
+  }
+
+  async function shareOrderConfirmation(o, shop) {
+    const file = await buildOrderConfirmationImage(o, shop);
+    const message = orderConfirmationMessage(o, shop);
+    let canShareFile = false;
+    try { canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); }
+    catch { canShareFile = false; }
+    if (canShareFile) {
+      try {
+        await navigator.share({ files: [file], title: 'FZ Cart order #' + o.order_number, text: message });
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        console.warn('Order image share failed; using download fallback', error);
+      }
+    }
+    downloadPdf(file);
+    const phone = waNumber(o.customer_phone);
+    if (phone) {
+      const link = document.createElement('a');
+      link.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+      link.target = '_blank'; link.rel = 'noopener';
+      document.body.appendChild(link); link.click(); link.remove();
+    }
+    toast(phone
+      ? 'Order image downloaded. Attach it in WhatsApp if it is not included automatically.'
+      : 'Order image downloaded. No customer phone number is saved for this order.', 'success');
+  }
+  /* ---------- end premium WhatsApp order confirmation ---------- */
+
   /* ---------- end Share bill (PDF) ---------- */
 
   function orderDetail(o, onChanged) {
@@ -422,7 +659,7 @@
         <button class="btn btn-sm" type="button" data-print="bill">Print bill</button>
         <button class="btn btn-sm" type="button" data-preview="bill">View bill PDF</button>
         <button class="btn btn-sm" type="button" data-preview="slip">View delivery slip PDF</button>
-        <button class="btn btn-sm" type="button" id="share-bill">Share bill (PDF)</button>
+        <button class="btn btn-sm" type="button" id="share-bill">Share bill (PDF)</button>\n        <button class="btn btn-sm" type="button" id="share-order-card">Share order confirmation (image)</button>
       </div>
       <h3 class="mt">Customer</h3>
       <div><strong>${esc(o.customer_name)}</strong></div>
@@ -518,6 +755,17 @@
       } catch (err) {
         console.error(err);
         toast('Could not create the bill PDF. ' + errMsg(err), 'error');
+      }
+    });
+
+    const orderCardBtn = $('#share-order-card', body);
+    if (orderCardBtn) orderCardBtn.onclick = () => withBusy(orderCardBtn, async () => {
+      try {
+        const shop = shopCfg || await getShop();
+        await shareOrderConfirmation(o, shop);
+      } catch (err) {
+        console.error(err);
+        toast('Could not create the order confirmation image. ' + errMsg(err), 'error');
       }
     });
 
