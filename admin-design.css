@@ -50,3 +50,9 @@
 @media (min-width: 900px) {
   .order-alert { bottom: 20px; right: 20px; }
 }
+
+/* Order status contrast: keep Confirmed and Accept readable in both admin themes. */
+.admin-body .badge-primary{background:var(--success-soft);color:var(--success);border:1px solid var(--success)}
+.admin-body .btn-success{background:var(--success);color:#fff;border-color:var(--success)}
+[data-theme=dark] .admin-body .badge-primary{background:#173d31;color:#b9f2d8;border-color:#39765f}
+[data-theme=dark] .admin-body .btn-success{background:#176b50;color:#fff;border-color:#176b50}
