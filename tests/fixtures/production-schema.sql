@@ -1,6 +1,16 @@
 -- Schema-only snapshot of public on 2026-11-24. TEST FIXTURE ONLY. No production rows.
 create role anon; create role authenticated;
 create schema auth; create table auth.users(id uuid primary key);
+-- Minimal Storage fixture for the review-photo policy migration.
+create schema storage;
+create table storage.objects (
+  bucket_id text not null,
+  name text not null,
+  metadata jsonb not null default '{}'::jsonb,
+  primary key (bucket_id, name)
+);
+alter table storage.objects enable row level security;
+grant insert, select on storage.objects to anon, authenticated;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth, public to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;
 create sequence public.order_number_seq start 1000;
