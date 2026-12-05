@@ -8,7 +8,7 @@ for (const file of ['reviews.js', 'orders-tracking.js', 'shop-extras.js']) {
     assert.match(source, /var U=SUPABASE_URL;/);
     assert.match(source, /var K=SUPABASE_ANON_KEY;/);
     assert.doesNotMatch(source, /eyJhbGciOiJIUzI1NiIs/);
-    assert.doesNotMatch(source, /Authorization\s*:\s*['"]Bearer\s*\+\s*K/);
+    assert.doesNotMatch(source, /Authorization\\s*:\\s*['\"]Bearer\\s*['\"]\\s*\\+/);
     assert.match(source, /apikey:K/);
   });
 }
