@@ -791,3 +791,32 @@ body, .shell { background: var(--paper); }
     border-color: var(--s4);
   }
 }
+
+
+/* Regression guard: keep product-card Add CTAs on their original gradient, not the flat global action fill. */
+:root .pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+:root .pc [data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]) {
+  color: #fff;
+  background: linear-gradient(135deg, var(--btn-from), var(--btn-to));
+  border: 1px solid transparent;
+  box-shadow: 0 6px 18px var(--btn-glow);
+}
+:root[data-shop-theme="dark"] .pc [data-card-cart] .btn:not(:disabled):not([aria-disabled="true"]),
+:root[data-shop-theme="dark"] .pc [data-card-cart] [data-add]:not(:disabled):not([aria-disabled="true"]) {
+  color: #111;
+  background: linear-gradient(135deg, #fff, #ededed);
+  border-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  :root .pc [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: linear-gradient(135deg, var(--btn-from), var(--btn-to));
+    filter: brightness(1.08);
+    box-shadow: 0 8px 22px var(--btn-glow);
+  }
+  :root[data-shop-theme="dark"] .pc [data-card-cart] .btn:hover:not(:disabled):not([aria-disabled="true"]),
+  :root[data-shop-theme="dark"] .pc [data-card-cart] [data-add]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: linear-gradient(135deg, #fff, #ededed);
+    filter: brightness(1.04);
+  }
+}
