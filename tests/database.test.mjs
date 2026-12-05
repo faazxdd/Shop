@@ -190,13 +190,18 @@ test('guest review photo uploads require a completed matching order and server-c
     "insert into public.order_items(order_id,product_id,product_name,unit_price,quantity,line_total) values ('"+orderId+"','"+productId+"','Review photo product',100,1,100);";
   await db.exec(setup);
 
-  await db.exec("set role anon; select set_config('request.headers','{}',false)");
+  await db.exec("set role service_role; select set_config('request.headers','{}',false)");
   const a1=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
   const a2=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
   const a3=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
   const a4=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
   assert.deepEqual([a1,a2,a3,a4],[orderId,orderId,orderId,null]);
 
+  await db.exec("set role anon");
+  await assert.rejects(
+    db.query("select public.authorize_review_photo_upload(1001,$1,$2)",[phone,productId]),
+    /permission denied/i
+  );
   await assert.rejects(
     db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,$2::jsonb)",[path,JSON.stringify({mimetype:'image/jpeg'})]),
     /row-level security|permission denied/i
