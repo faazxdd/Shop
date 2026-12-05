@@ -58,17 +58,18 @@ function isJpeg(bytes: Uint8Array): boolean {
 }
 
 async function verifyOrderProduct(orderNumber: string, phone: string, productId: string): Promise<boolean> {
-  const response = await fetch(PROJECT_URL + "/rest/v1/rpc/order_review_items", {
+  const response = await fetch(PROJECT_URL + "/rest/v1/rpc/authorize_review_photo_upload", {
     method: "POST",
     headers: apiHeaders(PUBLISHABLE_KEY, "application/json"),
-    body: JSON.stringify({ p_order_number: orderNumber, p_phone: phone }),
+    body: JSON.stringify({
+      p_order_number: orderNumber,
+      p_phone: phone,
+      p_product_id: productId,
+    }),
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) return false;
-  const items = await response.json();
-  if (!Array.isArray(items)) return false;
-  const item = items.find((entry: { product_id?: string }) => entry?.product_id === productId);
-  return !!item && item.reviewed !== true;
+  return (await response.json()) === true;
 }
 
 Deno.serve(async (req: Request) => {
