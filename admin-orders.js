@@ -596,26 +596,32 @@
 
   function orderConfirmationMessage(o, shop) {
     const rows = (o.order_items || []).map(item =>
-      '• ' + item.product_name + ' × ' + item.quantity + ' — ' + money(item.line_total)
+      '*' + item.product_name + '* — Qty: ' + item.quantity + ' — ' + money(item.line_total)
     );
     return [
-      'Hello ' + (o.customer_name || 'there') + ',',
-      'Thank you for choosing ' + (shop.business_name || 'FZ Cart') + '!',
+      '*FZ CART*',
+      '*ORDER CONFIRMED*',
       '',
-      'Your order #' + o.order_number + ' has been received.',
+      'Hello ' + (o.customer_name || 'there') + ',',
+      'Thank you for choosing ' + (shop.business_name || 'FZ Cart') + '.',
+      '',
+      '*ORDER DETAILS*',
+      'Order ID: *#' + o.order_number + '*',
       ...rows,
       '',
+      '*PAYMENT SUMMARY*',
       'Subtotal: ' + money(o.subtotal ?? (o.order_items || []).reduce((sum, item) => sum + Number(item.line_total || 0), 0)),
       'Delivery: ' + money(o.delivery_charge || 0),
-      'Total: ' + money(o.total),
-      'Delivery address: ' + (o.delivery_address || 'To be confirmed'),
+      '*TOTAL: ' + money(o.total) + '*',
+      '',
+      '*DELIVERY DETAILS*',
+      'Address: ' + (o.delivery_address || 'To be confirmed'),
       'Payment: ' + (o.payment_method || o.payment_type || 'To be confirmed'),
       '',
       'We will keep you updated on your order.',
-      'FZ CART — YOUR ORDER, OUR PRIORITY'
+      '*FZ CART — YOUR ORDER, OUR PRIORITY*'
     ].join('\n');
   }
-
   async function shareOrderConfirmation(o, shop) {
     const file = await buildOrderConfirmationImage(o, shop);
     const message = orderConfirmationMessage(o, shop);
