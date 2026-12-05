@@ -1,8 +1,8 @@
 /* orders.html: per-product reviews with photos, for delivered orders only. */
 (function(){
 'use strict';
-var U='https://gcmudhejegesvwdpkkdy.supabase.co';
-var K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjbXVkaGVqZWdlc3Z3ZHBra2R5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDA0MjgsImV4cCI6MjExMDUxNjQyOH0.tVmMPquala5XtrCqztjUEoeDQYWAk4PJcnk515WoBKg';
+var U=SUPABASE_URL;
+var K=SUPABASE_ANON_KEY;
 var list=document.getElementById('list');
 if(!list)return;
 var state={};
@@ -10,7 +10,7 @@ var MAXP=3;
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function rpc(fn,body){
-  return fetch(U+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K},body:JSON.stringify(body)}).then(function(r){return r.json()});
+  return fetch(U+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:K},body:JSON.stringify(body)}).then(function(r){return r.json()});
 }
 function phoneFor(n){
   try{
@@ -40,7 +40,7 @@ function compress(file){
 }
 function upload(blob){
   var name=uuid()+'.jpg';
-  return fetch(U+'/storage/v1/object/review-photos/'+name,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'image/jpeg'},body:blob})
+  return fetch(U+'/storage/v1/object/review-photos/'+name,{method:'POST',headers:{apikey:K,'Content-Type':'image/jpeg'},body:blob})
     .then(function(r){if(!r.ok)throw new Error('upload');return name});
 }
 
