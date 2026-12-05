@@ -16,7 +16,6 @@ function keyFromEnv(jsonName: string, legacyName: string): string {
   return Deno.env.get(legacyName) ?? "";
 }
 
-const PUBLISHABLE_KEY = keyFromEnv("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
 const STORAGE_SECRET = keyFromEnv("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +57,7 @@ function isJpeg(bytes: Uint8Array): boolean {
 }
 
 async function verifyOrderProduct(orderNumber: string, phone: string, productId: string, clientIp: string | null): Promise<string | null> {
-  const headers = apiHeaders(PUBLISHABLE_KEY, "application/json");
+  const headers = apiHeaders(STORAGE_SECRET, "application/json");
   // Supabase/Cloudflare supplies this address; browsers cannot set this header.
   if (clientIp && /^[0-9a-fA-F:.]+$/.test(clientIp)) headers.set("cf-connecting-ip", clientIp);
   const response = await fetch(PROJECT_URL + "/rest/v1/rpc/authorize_review_photo_upload", {
@@ -82,7 +81,7 @@ Deno.serve(async (req: Request) => {
   if (origin && !ALLOWED_ORIGINS.has(origin)) return json(req, { error: "Origin not allowed" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { status: 204, headers });
   if (req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
-  if (!PROJECT_URL || !PUBLISHABLE_KEY || !STORAGE_SECRET) {
+  if (!PROJECT_URL || !STORAGE_SECRET) {
     return json(req, { error: "Photo upload is temporarily unavailable" }, 503);
   }
 
