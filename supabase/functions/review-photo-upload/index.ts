@@ -71,7 +71,7 @@ async function verifyOrderProduct(orderNumber: string, phone: string, productId:
     }),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) return false;
+  if (!response.ok) return null;
   const orderId = await response.json();
   return typeof orderId === "string" && UUID.test(orderId) ? orderId : null;
 }
