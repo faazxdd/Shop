@@ -1,0 +1,2 @@
+[functions.review-photo-upload]
+verify_jwt = false

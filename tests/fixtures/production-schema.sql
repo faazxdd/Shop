@@ -1,6 +1,16 @@
 -- Schema-only snapshot of public on 2026-11-24. TEST FIXTURE ONLY. No production rows.
 create role anon; create role authenticated;
 create schema auth; create table auth.users(id uuid primary key);
+-- Minimal Storage fixture for the review-photo policy migration.
+create schema storage;
+create table storage.objects (
+  bucket_id text not null,
+  name text not null,
+  metadata jsonb not null default '{}'::jsonb,
+  primary key (bucket_id, name)
+);
+alter table storage.objects enable row level security;
+grant insert, select on storage.objects to anon, authenticated;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth, public to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;
 create sequence public.order_number_seq start 1000;
@@ -13,6 +23,21 @@ create table public.inventory_movements (id uuid NOT NULL DEFAULT gen_random_uui
 create table public.notification_tokens (id uuid NOT NULL DEFAULT gen_random_uuid(), user_id uuid NOT NULL, token text NOT NULL, platform text, created_at timestamp with time zone NOT NULL DEFAULT now(), updated_at timestamp with time zone NOT NULL DEFAULT now());
 create table public.order_tracking_attempts (client_key text NOT NULL, window_start timestamp with time zone NOT NULL, attempts integer NOT NULL DEFAULT 0);
 create table public.orders (id uuid NOT NULL DEFAULT gen_random_uuid(), order_number bigint NOT NULL DEFAULT nextval('order_number_seq'::regclass), customer_name text NOT NULL, customer_phone text NOT NULL, delivery_address text, status text NOT NULL DEFAULT 'pending'::text, total numeric(12,2) NOT NULL DEFAULT 0, idempotency_key text NOT NULL, created_at timestamp with time zone NOT NULL DEFAULT now(), updated_at timestamp with time zone NOT NULL DEFAULT now(), fulfillment_step text, request_hash text);
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null,
+  display_name text not null,
+  rating integer not null check (rating between 1 and 5),
+  comment text not null check (length(comment) between 3 and 500),
+  approved boolean not null default false,
+  created_at timestamptz not null default now(),
+  product_id uuid,
+  product_name text,
+  photos text[] not null default '{}'::text[] check (cardinality(photos) <= 3),
+  constraint reviews_display_name_check check (length(display_name) between 1 and 60),
+  constraint reviews_order_product_key unique(order_id, product_id)
+);
+alter table public.reviews enable row level security;
 ALTER TABLE profiles ADD CONSTRAINT profiles_pkey PRIMARY KEY (id);
 ALTER TABLE categories ADD CONSTRAINT categories_name_check CHECK (((length(name) >= 1) AND (length(name) <= 80)));
 ALTER TABLE categories ADD CONSTRAINT categories_pkey PRIMARY KEY (id);

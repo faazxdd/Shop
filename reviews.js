@@ -38,10 +38,15 @@ function compress(file){
     img.src=u;
   });
 }
-function upload(blob){
-  var name=uuid()+'.jpg';
-  return fetch(U+'/storage/v1/object/review-photos/'+name,{method:'POST',headers:{apikey:K,'Content-Type':'image/jpeg'},body:blob})
-    .then(function(r){if(!r.ok)throw new Error('upload');return name});
+function upload(blob,orderNumber,phone,productId){
+  var data=new FormData();
+  data.append('order_number',String(orderNumber));
+  data.append('phone',String(phone));
+  data.append('product_id',String(productId));
+  data.append('photo',blob,'review.jpg');
+  return fetch(U+'/functions/v1/review-photo-upload',{method:'POST',headers:{apikey:K},body:data})
+    .then(function(r){return r.ok?r.json():Promise.reject(new Error('upload'))})
+    .then(function(result){if(!result||typeof result.name!=='string')throw new Error('upload');return result.name});
 }
 
 var ERR={
@@ -129,7 +134,7 @@ list.addEventListener('click',function(e){
     if(!f.rating){f.err=ERR.invalid_rating;render(slot,n);return}
     if(txt.length<3){f.err=ERR.invalid_comment;render(slot,n);return}
     f.busy=true;f.err='';render(slot,n);
-    Promise.all(f.files.map(function(x){return compress(x).then(upload)})).then(function(names){
+    Promise.all(f.files.map(function(x){return compress(x).then(function(blob){return upload(blob,n,phoneFor(n),f.pid)})})).then(function(names){
       return rpc('submit_review',{p_order_number:String(n),p_phone:phoneFor(n),p_product_id:f.pid,p_rating:f.rating,p_comment:txt,p_photos:names});
     }).then(function(res){
       if(res&&(res.ok||res.error==='already_reviewed')){
