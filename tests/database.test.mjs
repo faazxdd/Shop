@@ -161,9 +161,9 @@ test('guest review photo uploads require a completed matching order and server-c
 
   await db.exec("set role anon; select set_config('request.headers','{}',false)");
   const a1=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
-  const a2=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) ok",[phone,productId])).rows[0].ok;
-  const a3=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) ok",[phone,productId])).rows[0].ok;
-  const a4=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) ok",[phone,productId])).rows[0].ok;
+  const a2=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
+  const a3=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
+  const a4=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
   assert.deepEqual([a1,a2,a3,a4],[orderId,orderId,orderId,null]);
 
   await assert.rejects(
