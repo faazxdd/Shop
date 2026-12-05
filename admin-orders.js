@@ -659,7 +659,8 @@
         <button class="btn btn-sm" type="button" data-print="bill">Print bill</button>
         <button class="btn btn-sm" type="button" data-preview="bill">View bill PDF</button>
         <button class="btn btn-sm" type="button" data-preview="slip">View delivery slip PDF</button>
-        <button class="btn btn-sm" type="button" id="share-bill">Share bill (PDF)</button>\n        <button class="btn btn-sm" type="button" id="share-order-card">Share order confirmation (image)</button>
+        <button class="btn btn-sm" type="button" id="share-bill">Share bill (PDF)</button>
+        <button class="btn btn-sm" type="button" id="share-order-card">Share order confirmation (image)</button>
       </div>
       <h3 class="mt">Customer</h3>
       <div><strong>${esc(o.customer_name)}</strong></div>
