@@ -51,7 +51,7 @@ begin
   if exists (
     select 1 from public.reviews r
     where r.order_id = v_order.id and r.product_id = p_product_id
-  ) then return false; end if;
+  ) then return null; end if;
 
   v_bucket := to_timestamp(floor(extract(epoch from now()) / 600) * 600);
   insert into private.review_photo_upload_limits as a
