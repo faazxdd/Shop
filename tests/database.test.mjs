@@ -172,7 +172,7 @@ test('guest review photo uploads require a completed matching order and server-c
   );
 
   await db.exec("reset role");
-  await db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,'{\\"mimetype\\":\\"image/jpeg\\"}'::jsonb)",[path]);
+  await db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,$2::jsonb)",[path,JSON.stringify({mimetype:'image/jpeg'})]);
   await db.exec("set role anon; select set_config('request.headers','{}',false)");
 
   const invalid=(await db.query(
