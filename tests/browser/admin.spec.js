@@ -39,6 +39,7 @@ for(const width of [390,768,1440])test(`admin commerce panels and PDF at ${width
  }
  await page.locator('#nav').getByRole('button',{name:'Orders',exact:true}).click();
  await page.locator('#o-list .list-card').click();await expect(page.getByRole('dialog')).toBeVisible();
+ await expect(page.locator('#share-order-card')).toHaveText('Share order confirmation (image)');
  await page.evaluate(()=>{
   window.print=()=>{window.printedDocument=document.querySelector('#print-area').textContent};
   const createURL=URL.createObjectURL.bind(URL);
@@ -119,4 +120,25 @@ test('new order fallback alert is actionable and deduplicates polling results', 
  await expect(page.locator('#order-alert')).toBeHidden();
  await page.clock.fastForward(30000);
  await expect(page.locator('#order-alert')).toBeHidden();
+});
+
+test('WhatsApp order confirmation shares a branded PNG with dynamic order text', async ({page}) => {
+ await adminMock(page);
+ await page.addInitScript(() => {
+  Object.defineProperty(navigator, 'canShare', { configurable:true, value: payload => !!payload?.files?.length });
+  Object.defineProperty(navigator, 'share', { configurable:true, value: async payload => {
+   window.__sharedOrder = { name:payload.files[0].name, type:payload.files[0].type, text:payload.text };
+  }});
+ });
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/admin.html');
+ await page.locator('#nav').getByRole('button',{name:'Orders',exact:true}).click();
+ await page.locator('#o-list .list-card').click();
+ await page.locator('#share-order-card').click();
+ await expect.poll(() => page.evaluate(() => window.__sharedOrder?.type)).toBe('image/png');
+ const shared = await page.evaluate(() => window.__sharedOrder);
+ expect(shared.name).toContain('FZ-Cart-Order-1001');
+ expect(shared.text).toContain('Order #1001');
+ expect(shared.text).toContain('QA Customer');
+ expect(shared.text).toContain('AED');
 });
