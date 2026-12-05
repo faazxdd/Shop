@@ -22,7 +22,7 @@ create or replace function public.authorize_review_photo_upload(
   p_phone text,
   p_product_id uuid
 )
-returns boolean
+returns uuid
 language plpgsql
 security definer
 set search_path to ''
@@ -33,9 +33,9 @@ declare
   v_bucket timestamptz;
   v_attempts integer;
 begin
-  if p_order_number is null or p_product_id is null then return false; end if;
+  if p_order_number is null or p_product_id is null then return null; end if;
   v_digits := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
-  if length(v_digits) < 7 then return false; end if;
+  if length(v_digits) < 7 then return null; end if;
 
   select * into v_order
   from public.orders o
@@ -43,11 +43,11 @@ begin
     and right(regexp_replace(coalesce(o.customer_phone, ''), '\D', '', 'g'), 9) = right(v_digits, 9)
   for share;
 
-  if not found or v_order.status <> 'completed' then return false; end if;
+  if not found or v_order.status <> 'completed' then return null; end if;
   if not exists (
     select 1 from public.order_items i
     where i.order_id = v_order.id and i.product_id = p_product_id
-  ) then return false; end if;
+  ) then return null; end if;
   if exists (
     select 1 from public.reviews r
     where r.order_id = v_order.id and r.product_id = p_product_id
@@ -67,7 +67,8 @@ begin
   where a.window_start <> excluded.window_start or a.attempts < 3
   returning attempts into v_attempts;
 
-  return found;
+  if not found then return null; end if;
+  return v_order.id;
 end
 $function$;
 
@@ -138,7 +139,7 @@ begin
   -- namespace by the server endpoint, and the Storage object must exist.
   foreach v_p in array v_photos loop
     if v_p !~ (
-      '^' || v_order.order_number::text || '/' || p_product_id::text ||
+      '^' || v_order.id::text || '/' || p_product_id::text ||
       '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
     ) then
       return jsonb_build_object('ok', false, 'error', 'invalid_photo');
