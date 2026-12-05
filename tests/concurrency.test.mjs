@@ -5,6 +5,13 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import EmbeddedPostgres from 'embedded-postgres';
+async function applyTestMigrations(db) {
+ for (const dir of ['tests/fixtures/migrations','supabase/migrations']) {
+  for (const file of (await readdir(dir)).sort()) {
+   await db.query(await readFile(`${dir}/${file}`,'utf8'));
+  }
+ }
+}
 
 test('PostgreSQL 17 concurrent orders never oversell or redeem a coupon twice',{timeout:60000},async()=>{
  const dir=await mkdtemp(path.join(tmpdir(),'fz-pg-'));
@@ -17,7 +24,7 @@ test('PostgreSQL 17 concurrent orders never oversell or redeem a coupon twice',{
  try{await pg.start();started=true}catch(cause){throw new Error('PostgreSQL failed to start: '+logs.join(''),{cause})}
  const admin=pg.getPgClient();await admin.connect();clients.push(admin);
  await admin.query(await readFile('tests/fixtures/production-schema.sql','utf8'));
- for(const file of (await readdir('supabase/migrations')).sort())await admin.query(await readFile('supabase/migrations/'+file,'utf8'));
+ await applyTestMigrations(admin);
  await admin.query(`insert into business_settings(id)values(1);insert into products(id,name,selling_price,quantity,status)values('10000000-0000-0000-0000-000000000001','Last phone',100,1,'published'),('10000000-0000-0000-0000-000000000002','Other phone',100,10,'published');insert into coupons(code,kind,value,max_uses)values('ONCE','fixed',5,1);`);
  const userId=randomUUID();
  await admin.query('insert into auth.users(id) values($1)',[userId]);

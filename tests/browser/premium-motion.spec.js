@@ -123,9 +123,10 @@ test('desktop product photo zoom stays inside its card and respects reduced moti
   const button = card.locator('.product-image-button');
   const photo = button.locator('img');
   const add = card.locator('[data-add]');
-  expect(await add.evaluate(button => getComputedStyle(button, '::after').backgroundImage)).toContain('linear-gradient');
+  expect(await add.evaluate(button => getComputedStyle(button).backgroundImage)).toContain('linear-gradient');
   await add.hover();
-  expect(await add.evaluate(button => getComputedStyle(button, '::before').animationName)).toBe('storefront-glass-sweep');
+  await expect(add).toHaveCSS('filter', 'brightness(1.08)');
+  expect(await add.evaluate(button => getComputedStyle(button, '::before').animationName)).toBe('none');
   await expect.poll(() => photo.evaluate(image => image.naturalWidth)).toBe(80);
   await button.hover();
   await expect(button).toHaveCSS('overflow', 'hidden');

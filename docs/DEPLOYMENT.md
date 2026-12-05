@@ -2,36 +2,36 @@
 
 ## Release state
 
-This branch is a review candidate, not an approved production deployment. Production was inspected read-only. No migration, schema reset, order creation, merge or Pages deployment was performed against production.
+Production database hardening has been applied after the owner confirmed a fresh backup. The database is active and healthy. No schema reset or business-data mutation was performed. The new migration files and regression tests are in PR #32; that PR is not yet merged to `main`, and no frontend redesign or Pages deployment was made.
 
-The migration targets the existing FZ Cart schema inspected on 2026-11-24 (Supabase PostgreSQL 17). Existing migration history contained `20261119013609`, `20261119013719`, and `20261119014049`. The new SQL is additive; it preserves product/order/profile IDs, accounts, settings and inventory movement history. It moves the old reservation implementation to `private.place_order` and restores the original public signature as a compatibility wrapper.
+The production project is Supabase PostgreSQL 17.12 in Mumbai. Its migration history now includes the existing commerce, checkout, review and dropshipping changes plus these 2026-12-04 security migrations: `revoke_anon_is_admin`, `count_all_guest_order_verification_requests`, `fix_track_orders_phone_normalization`, `limit_guest_rpc_execution_to_anon_role`, and `harden_private_schema_access`, `set_public_catalogue_security_barrier`, `deny_client_access_to_rate_limit_state`, `revoke_authenticated_submit_review`, `make_guest_rate_limit_atomic`, and `replace_definer_view_with_public_projection_table`. They preserve product/order/profile IDs, accounts, settings and inventory movement history. Transaction-scoped smoke tests verified guest tracking still matches formatted phone numbers, private rate-limit state is inaccessible to clients, and administrator cost-view permissions remain available.
 
 ## 1. Prepare a staging environment
 
 1. Export a current schema and create a verified backup using the Supabase dashboard/your established backup procedure. Verify restore ability before scheduling production work. Do not commit customer exports, Auth data or credentials.
 2. Use a separate Supabase staging project with the same schema and synthetic accounts/products. A paid Supabase branch is optional, not required. Do not use production as the test environment.
-3. Compare staging/production with `supabase/preflight.sql`. Investigate schema drift rather than blindly continuing. The source repository did not contain the three historical migrations; retrieve the actual baseline from the dashboard/history. **Never run `tests/fixtures/production-schema.sql` on a connected Supabase project.** It contains test roles and simplified Auth, and is only for the disposable test engines.
+3. Compare staging/production with `supabase/preflight.sql`. Investigate schema drift rather than blindly continuing. The deployable migration directory does not yet contain the complete exact historical SQL baseline recorded by production. The simplified commerce/checkout/category migrations under `tests/fixtures/migrations/` exist only to construct a disposable CI schema. Recover the exact remote SQL for the earlier review/dropshipping migrations and reconcile versions before using `supabase db push`. **Never run anything under `tests/fixtures/` on a connected Supabase project.**
 4. Configure staging Auth email confirmation, password policy and redirects to the staging URL's `account.html`. Ensure the `on_auth_user_created` trigger calls `handle_new_user` and assigns `customer`, regardless of user metadata.
-5. Ensure the `product-images` bucket exists, has public read access, and restricts write/delete to `public.is_admin()`. Set allowed MIME types to JPEG/PNG/WebP and a 15 MB maximum. The application compresses uploads but client checks do not replace bucket restrictions.
+5. Ensure the `product-images` bucket exists, has public read access, and restricts write/delete to `public.is_admin()`. The live `product-images` bucket allows JPEG/PNG/WebP up to 5 MB; `review-photos` allows the same types up to 2 MB. The application compresses uploads but client checks do not replace bucket restrictions.
 
 ## 2. Rehearse the migration
 
 - Run `npm ci`, `npm run check`, `npm test`, and `npm run test:browser` locally/CI.
-- Open **the staging project's** SQL editor, verify its project reference, and execute the entire `supabase/migrations/20261124074217_commerce_v8.sql` file once. It has a transaction boundary; an error must roll the transaction back. Do not execute arbitrary fragments or re-run after success. This is an existing-schema upgrade, not an idempotent bootstrap.
-- Run `supabase/postflight.sql`. Run the Supabase Security Advisor and inspect the documented deliberate definer-view/RPC warnings in `SECURITY.md`.
+- Rehearse only the exact production-versioned migration files after the historical baseline has been recovered and reviewed. Do not execute the synthetic fixture migrations in `tests/fixtures/migrations/`; they are test scaffolding, not deployable production migrations.
+- Run `supabase/postflight.sql`. Confirm `public_products` is an RLS-enabled table containing only the public catalogue projection, then run the Supabase Security Advisor. Review intentional guest RPC warnings in `SECURITY.md`.
 - Test anonymous, customer A, customer B and administrator accounts through the real staging REST API. Verify: customer A cannot read B's order or costs; no customer can change prices, quantities, coupons or roles; staff is not automatically admin; public catalogues show published products only.
 - Test signup/confirmation/recovery, variant stock, uploads, CSV validation, coupon expiry/limits, free-delivery thresholds, order retry after network failure, cancel/reject release, fulfillment, completed cost reporting and PDF/print/share. Check old `place_order` clients still work.
 - Run simultaneous checkouts for the last unit and last coupon use. Local PostgreSQL concurrency tests cover this logic, but real PostgREST/Auth/Storage behavior must also pass.
 - Use real iOS Safari, Android Chrome and tablet/desktop browsers for installability, native sharing and printing. The automated viewport tests are not physical-device tests.
 
-## 3. Production database release (future authorized operation)
+## 3. Future production database changes
 
-1. Preserve a fresh backup, record current table counts and the deployed frontend revision. Schedule a low-traffic change window; pause admin catalogue edits during schema changes.
-2. Review the exact rehearsed migration and security advisor results. If the baseline has changed, repeat staging validation.
-3. Apply only the reviewed new migration once using the team's Supabase migration process or SQL editor. If using SQL editor, record its version in your release/change log; coordinate the Supabase CLI migration history before later CLI pushes. Do not run `db reset`, `migration down`, or push a test baseline.
-4. Run postflight, compare existing row counts and IDs to the pre-change record, and verify authenticated/anonymous access with controlled smoke tests.
-5. Keep delivery at its default **AED 0** until V8 frontend rollout completes. Old clients use the same new pricing wrapper but do not display delivery breakdowns. Leave coupons disabled until the new checkout is verified.
-6. Confirm the `private` schema is **not** exposed by the Data API. Keep public access through the explicit projections and RPCs only.
+1. All ten security migrations listed above are already recorded in production. **Do not reapply them** or run `db reset`, `migration down`, or a test baseline against production.
+2. For any further schema change, preserve a fresh backup, record table counts and the deployed frontend revision, and rehearse on a separate staging project first.
+3. Review the exact migration and Security Advisor output. If the production baseline has changed, repeat staging validation.
+4. Apply only the reviewed new migration once using the team's Supabase migration process. Coordinate migration history before later CLI pushes.
+5. Run postflight, compare existing row counts and IDs, and verify anonymous/customer/admin access with controlled smoke tests.
+6. Confirm the `private` schema remains outside the exposed Data API schemas. Keep public access through explicit projections and RPCs only.
 
 ## 4. Frontend release on GitHub Pages
 
@@ -50,5 +50,5 @@ Prefer a forward fix. Frontend rollback is possible by redeploying the prior rev
 
 - Staging project URL/public key, email redirect allowlist, working confirmation/recovery email delivery and bucket restrictions.
 - Enable leaked-password protection if available on your Supabase plan; review password strength and rate limits.
-- Guest checkout needs a reviewed abuse-control policy before a public launch (see `SECURITY.md`). No SMS/email, CAPTCHA, push-delivery or payment provider was configured.
+- Checkout is authenticated-only, but account creation is not phone verification; review account-abuse controls before a public launch (see `SECURITY.md`). Guest order tracking remains a limited order-number/phone disclosure capability. No SMS/email, CAPTCHA, push-delivery or payment provider was configured.
 - Physical-device native share/print/PWA testing and hosted load testing.
