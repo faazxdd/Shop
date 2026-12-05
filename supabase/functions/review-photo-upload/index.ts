@@ -57,7 +57,7 @@ function isJpeg(bytes: Uint8Array): boolean {
   return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
 
-async function verifyOrderProduct(orderNumber: string, phone: string, productId: string): Promise<boolean> {
+async function verifyOrderProduct(orderNumber: string, phone: string, productId: string): Promise<string | null> {
   const response = await fetch(PROJECT_URL + "/rest/v1/rpc/authorize_review_photo_upload", {
     method: "POST",
     headers: apiHeaders(PUBLISHABLE_KEY, "application/json"),
@@ -69,7 +69,8 @@ async function verifyOrderProduct(orderNumber: string, phone: string, productId:
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) return false;
-  return (await response.json()) === true;
+  const orderId = await response.json();
+  return typeof orderId === "string" && UUID.test(orderId) ? orderId : null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -106,10 +107,11 @@ Deno.serve(async (req: Request) => {
 
     // This RPC validates order number + phone, completed status and product membership.
     // It also applies the existing per-IP guest-request rate limit.
-    const authorized = await verifyOrderProduct(orderNumber, phone, productId);
-    if (!authorized) return json(req, { error: "This order cannot upload a photo for that product." }, 403);
+    const orderId = await verifyOrderProduct(orderNumber, phone, productId);
+    if (!orderId) return json(req, { error: "This order cannot upload a photo for that product." }, 403);
 
-    const path = orderNumber + "/" + productId + "/" + crypto.randomUUID() + ".jpg";
+    // Use the random internal order UUID, not the sequential public order number.
+    const path = orderId + "/" + productId + "/" + crypto.randomUUID() + ".jpg";
     const storageHeaders = apiHeaders(STORAGE_SECRET, "image/jpeg");
     storageHeaders.set("x-upsert", "false");
     storageHeaders.set("cache-control", "31536000");
