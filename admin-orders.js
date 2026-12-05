@@ -632,10 +632,16 @@
       }
     }
     downloadPdf(file);
-    const link = document.createElement('a');
-    link.href = 'https://wa.me/' + waNumber(o.customer_phone) + '?text=' + encodeURIComponent(message);
-    link.target = '_blank'; link.rel = 'noopener'; link.click();
-    toast('Order image downloaded. Attach it in WhatsApp if it does not appear automatically.', 'success');
+    const phone = waNumber(o.customer_phone);
+    if (phone) {
+      const link = document.createElement('a');
+      link.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+      link.target = '_blank'; link.rel = 'noopener';
+      document.body.appendChild(link); link.click(); link.remove();
+    }
+    toast(phone
+      ? 'Order image downloaded. Attach it in WhatsApp if it is not included automatically.'
+      : 'Order image downloaded. No customer phone number is saved for this order.', 'success');
   }
   /* ---------- end premium WhatsApp order confirmation ---------- */
 
