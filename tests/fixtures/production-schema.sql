@@ -1,5 +1,5 @@
 -- Schema-only snapshot of public on 2026-11-24. TEST FIXTURE ONLY. No production rows.
-create role anon; create role authenticated;
+create role anon; create role authenticated; create role service_role;
 create schema auth; create table auth.users(id uuid primary key);
 -- Minimal Storage fixture for the review-photo policy migration.
 create schema storage;
