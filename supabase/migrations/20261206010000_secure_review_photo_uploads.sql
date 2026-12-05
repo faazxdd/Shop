@@ -33,6 +33,7 @@ declare
   v_bucket timestamptz;
   v_attempts integer;
 begin
+  perform private.rl_check_and_bump(0);
   if p_order_number is null or p_product_id is null then return null; end if;
   v_digits := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
   if length(v_digits) < 7 then return null; end if;
