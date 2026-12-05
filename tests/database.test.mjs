@@ -152,7 +152,7 @@ test('guest review photo uploads require a completed matching order and server-c
   const productId='40000000-0000-0000-0000-000000000001';
   const photoId='50000000-0000-0000-0000-000000000001';
   const phone='+971501234567';
-  const path='1001/'+productId+'/'+photoId+'.jpg';
+  const path=orderId+'/'+productId+'/'+photoId+'.jpg';
   const setup =
     "insert into public.products(id,name,selling_price,purchase_price,quantity,status) values ('"+productId+"','Review photo product',100,40,1,'published');"+
     "insert into public.orders(id,order_number,customer_name,customer_phone,status,total,idempotency_key) values ('"+orderId+"',1001,'Test Customer','"+phone+"','completed',100,'review-photo-order-1');"+
@@ -160,11 +160,11 @@ test('guest review photo uploads require a completed matching order and server-c
   await db.exec(setup);
 
   await db.exec("set role anon; select set_config('request.headers','{}',false)");
-  const a1=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) ok",[phone,productId])).rows[0].ok;
+  const a1=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) order_id",[phone,productId])).rows[0].order_id;
   const a2=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) ok",[phone,productId])).rows[0].ok;
   const a3=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) ok",[phone,productId])).rows[0].ok;
   const a4=(await db.query("select public.authorize_review_photo_upload(1001,$1,$2) ok",[phone,productId])).rows[0].ok;
-  assert.deepEqual([a1,a2,a3,a4],[true,true,true,false]);
+  assert.deepEqual([a1,a2,a3,a4],[orderId,orderId,orderId,null]);
 
   await assert.rejects(
     db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,$2::jsonb)",[path,JSON.stringify({mimetype:'image/jpeg'})]),
@@ -177,7 +177,7 @@ test('guest review photo uploads require a completed matching order and server-c
 
   const invalid=(await db.query(
     "select public.submit_review(1001,$1,$2,5,'Good product',ARRAY[$3::text]) result",
-    [phone,productId,'9999/'+productId+'/'+photoId+'.jpg']
+    [phone,productId,'30000000-0000-0000-0000-000000000099/'+productId+'/'+photoId+'.jpg']
   )).rows[0].result;
   assert.deepEqual(invalid,{ok:false,error:'invalid_photo'});
 
