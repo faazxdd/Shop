@@ -167,7 +167,7 @@ test('guest review photo uploads require a completed matching order and server-c
   assert.deepEqual([a1,a2,a3,a4],[true,true,true,false]);
 
   await assert.rejects(
-    db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,'{\\"mimetype\\":\\"image/jpeg\\"}'::jsonb)",[path]),
+    db.query("insert into storage.objects(bucket_id,name,metadata) values('review-photos',$1,$2::jsonb)",[path,JSON.stringify({mimetype:'image/jpeg'})]),
     /row-level security|permission denied/i
   );
 
