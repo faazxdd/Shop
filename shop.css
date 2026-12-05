@@ -714,3 +714,85 @@ body, .shell { background: var(--paper); }
 :is(.btn, .acts .ib):active:not(:disabled):not([aria-disabled="true"]) {
   box-shadow: none;
 }
+
+
+/* FZ Cart theme contrast patch: keep bottom navigation icons visible in both themes. */
+:root {
+  --dock-surface: #ffffff;
+  --dock-line: #e5e5e5;
+  --dock-muted: #666666;
+  --dock-indicator: #171717;
+  --dock-indicator-ink: #ffffff;
+  --control-soft: #f3f4f6;
+  --control-soft-ink: #262626;
+  --control-soft-line: #e5e7eb;
+}
+:root[data-shop-theme="dark"] {
+  --dock-surface: #101010;
+  --dock-line: #333333;
+  --dock-muted: #a3a3a3;
+  --dock-indicator: #ffffff;
+  --dock-indicator-ink: #111111;
+  --control-soft: #242424;
+  --control-soft-ink: #f5f5f5;
+  --control-soft-line: #3b3b3b;
+}
+.dock {
+  position: fixed;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--dock-surface) 94%, transparent);
+  border-top-color: var(--dock-line);
+}
+.dock a {
+  z-index: 1;
+  color: var(--dock-muted);
+  background: transparent;
+}
+.dock a.on {
+  background: var(--dock-indicator);
+  color: var(--dock-indicator-ink);
+}
+.dock:has(.motion-dock-indicator) a.on {
+  background: transparent;
+  color: var(--dock-indicator-ink);
+}
+.dock .motion-dock-indicator {
+  z-index: 0;
+  background: var(--dock-indicator);
+}
+.dock a > svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: currentColor;
+  stroke: currentColor;
+}
+.dock a > span { color: currentColor; }
+.dock .cnt {
+  z-index: 2;
+  background: #b42318;
+  color: #ffffff;
+  border: 1px solid var(--dock-surface);
+}
+
+/* Consistent neutral secondary controls; primary actions remain high-contrast. */
+:is(.btn, .acts .ib):not(:disabled):not([aria-disabled="true"]):not(.dark) {
+  background: var(--control-soft);
+  color: var(--control-soft-ink);
+  border-color: var(--control-soft-line);
+}
+.acts .ib:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--control-soft);
+  color: var(--control-soft-ink);
+  border-color: var(--control-soft-line);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.btn, .acts .ib):not(:disabled):not([aria-disabled="true"]):not(.dark):hover {
+    background: var(--s1);
+    color: var(--ink);
+    border-color: var(--s4);
+  }
+}
