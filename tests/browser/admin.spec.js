@@ -94,3 +94,29 @@ test('business settings submit the normalized values and update the QR target',a
  const file=await download;
  expect(await fs.readFile(await file.path(),'utf8')).toContain('<svg');
 });
+
+
+test('new order fallback alert is actionable and deduplicates polling results', async ({page}) => {
+ await page.setViewportSize({width:390,height:844});
+ const {order}=await adminMock(page);
+ await page.clock.install();
+ let recent=[];
+ const incoming={...order,id:'20000000-0000-0000-0000-000000000002',order_number:1002,created_at:'2026-12-05T00:00:00.000Z'};
+ await page.route('**/rest/v1/orders?*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.searchParams.has('created_at')) return route.fulfill({json:recent});
+  if(url.searchParams.get('id')==='eq.'+incoming.id) return route.fulfill({json:incoming});
+  return route.fallback();
+ });
+ await page.goto('/admin.html');
+ await expect(page.locator('#order-alert')).toBeHidden();
+ incoming.created_at=await page.evaluate(()=>new Date(Date.now()+1000).toISOString());
+ recent=[incoming];
+ await page.clock.fastForward(30000);
+ await expect(page.locator('#order-alert-message')).toHaveText('New order #1002');
+ await page.getByRole('button',{name:'View order',exact:true}).click();
+ await expect(page.getByRole('dialog')).toBeVisible();
+ await expect(page.locator('#order-alert')).toBeHidden();
+ await page.clock.fastForward(30000);
+ await expect(page.locator('#order-alert')).toBeHidden();
+});
