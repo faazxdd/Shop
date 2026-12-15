@@ -26,7 +26,7 @@ test('Supplier manager UI saves records and imports CSV in one RPC',{timeout:120
   await page.locator('#su-phone').fill('0501111111');
   await page.locator('#su-balance').fill('150.50');
   await page.locator('#su-save').click();
-  await page.getByText('New Supplier',{exact:true}).waitFor();
+  await page.locator('#su-table tbody').getByText('New Supplier',{exact:true}).waitFor();
   await page.locator('#su-file').setInputFiles({name:'suppliers.csv',mimeType:'text/csv',buffer:Buffer.from('name,company_name,phone\nBulk A,A LLC,0502222222\nBulk B,B LLC,0503333333\n')});
   page.on('dialog',d=>d.type()==='prompt'?d.accept('Reversal test'):d.accept());
   await page.locator('#su-import').click();
