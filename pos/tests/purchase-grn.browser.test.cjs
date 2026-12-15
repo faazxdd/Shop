@@ -69,6 +69,9 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
     const page=await browser.newPage({viewport:{width:1440,height:1000}});
+    page.setDefaultTimeout(8000);page.setDefaultNavigationTimeout(8000);
+    page.on('pageerror',e=>console.log('PAGEERROR',e.message));page.on('console',m=>{if(m.type()==='error')console.log('CONSOLE_ERROR',m.text());});
+    console.log('BROWSER_TEST: initial page');
     await page.addInitScript({content:mock});
     await page.goto('http://127.0.0.1:'+port+'/pos/purchase-grn.html');
     await page.locator('#pi-supplier').waitFor();
@@ -82,7 +85,7 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
     await page.locator('#pi-add').click();
     assert.match(await page.locator('#pi-lines').innerText(),/Test Product/);
     assert.match(await page.locator('#pi-total').innerText(),/105\.00/);
-    await page.locator('#pi-save').click();
+    await page.locator('#pi-save').click();console.log('BROWSER_TEST: invoice saved');
     await page.locator('#pi-grn').waitFor();
     assert.match(await page.locator('#pos-message').innerText(),/Stock has not changed/);
     await page.locator('#pi-grn').click();
@@ -92,7 +95,7 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
     await page.locator('#grn-verify').click();
     await page.locator('#grn-post').waitFor();
     page.on('dialog',d=>d.accept());
-    await page.locator('#grn-post').click();
+    await page.locator('#grn-post').click();console.log('BROWSER_TEST: GRN posted');
     await page.locator('#grn-manage').getByText(/Posted\./).waitFor();
     const result=await page.evaluate(()=>({calls:window.__mockDb.calls.map(x=>x.name),stock:window.__mockDb.stock,grn:window.__mockDb.grns[0]}));
     assert.deepEqual(result.calls,['pos_save_purchase_invoice','pos_create_grn','pos_verify_grn','pos_post_grn']);
@@ -111,5 +114,5 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
       await page.setViewportSize({width:1440,height:900});await page.reload();await page.locator('#pi-supplier').waitFor();
       assert.equal(await page.locator('#pi-save').isVisible(),true);
     });
-  }finally{await browser.close();server.close();}
+  }finally{await browser.close();server.closeAllConnections();server.close();}
 });
