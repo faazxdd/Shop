@@ -97,16 +97,16 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
     assert.equal(result.stock,9);
     assert.equal(result.grn.status,'posted');
     await t.test('mobile 390px layout loads without horizontal overflow',async()=>{
-      await page.setViewportSize({width:390,height:844});await page.reload();await page.locator('#pi-supplier').waitFor();
+      await page.setViewportSize({width:390,height:844});await page.setContent(markup);await page.locator('#pi-supplier').waitFor();
       const sizes=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
       assert.ok(sizes.scroll<=sizes.width+1,JSON.stringify(sizes));
     });
     await t.test('tablet 768px layout loads',async()=>{
-      await page.setViewportSize({width:768,height:1024});await page.reload();await page.locator('#pi-supplier').waitFor();
+      await page.setViewportSize({width:768,height:1024});await page.setContent(markup);await page.locator('#pi-supplier').waitFor();
       assert.equal(await page.locator('#pi-save').isVisible(),true);
     });
     await t.test('desktop layout loads',async()=>{
-      await page.setViewportSize({width:1440,height:900});await page.reload();await page.locator('#pi-supplier').waitFor();
+      await page.setViewportSize({width:1440,height:900});await page.setContent(markup);await page.locator('#pi-supplier').waitFor();
       assert.equal(await page.locator('#pi-save').isVisible(),true);
     });
   }finally{await browser.close();}
