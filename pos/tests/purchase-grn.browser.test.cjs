@@ -10,7 +10,7 @@ const mock = String.raw`
   const db = {stock:5,reserved:2,invoice:null,invoiceLines:[],grns:[],grnLines:[],calls:[],supplier:{id:'supplier-1',name:'Staging Supplier',active:true},product:{id:'product-1',sku:'SKU-001',name:'Test Product',barcode:'123456789',purchase_price:10,fulfillment_type:'own_stock'}};
   function rows(table,filters,inFilters,limit){
     let a=[];
-    if(table==='profiles')a=[{role:'admin'}];
+    if(table==='profiles')a=[{id:'admin-test',role:'admin'}];
     if(table==='pos_staff')a=[];
     if(table==='suppliers')a=[db.supplier];
     if(table==='products')a=[db.product];
