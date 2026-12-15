@@ -22,6 +22,12 @@ create table if not exists public.purchase_grns (
   updated_at timestamptz not null default now()
 );
 
+alter table public.purchase_grns drop constraint if exists purchase_grns_status_check;
+alter table public.purchase_grns add constraint purchase_grns_status_check check(status in ('draft','verified','posted','cancelled','reversed'));
+
+alter table public.inventory_batches add column if not exists purchase_grn_id uuid references public.purchase_grns(id) on delete restrict;
+create index if not exists inventory_batches_grn_idx on public.inventory_batches(purchase_grn_id) where purchase_grn_id is not null;
+
 create table if not exists public.purchase_grn_lines (
   id uuid primary key default gen_random_uuid(),
   grn_id uuid not null references public.purchase_grns(id) on delete restrict,
@@ -37,7 +43,7 @@ create table if not exists public.purchase_grn_lines (
 create table if not exists public.purchase_invoice_events (
   id uuid primary key default gen_random_uuid(),
   purchase_invoice_id uuid not null references public.purchase_invoices(id) on delete restrict,
-  event_type text not null check (event_type in ('created','edited','grn_created','grn_verified','grn_posted','cancelled')),
+  event_type text not null check (event_type in ('created','edited','grn_created','grn_verified','grn_posted','cancelled','grn_reversed')),
   event_data jsonb not null default '{}'::jsonb,
   actor_id uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
