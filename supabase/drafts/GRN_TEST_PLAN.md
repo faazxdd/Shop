@@ -104,6 +104,7 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Staging VAT test used a temporary 5% rate (not a production setting): exclusive VAT produced AED 5.00 VAT on AED 100.00 net, grand total AED 105.00; split cash/card payments reconciled.
 - Cashier discount above configured limit rejected; sale quantity exceeding available stock rejected; payment mismatch rejected with no stock change; register cash close matched expected cash.
 - Cash tender/change test: AED 120 cash tender for AED 100 sale generated AED 20 change; full void refunded net AED 100, restored stock, and register cash reconciled to the original AED 50 float.
+- Concurrent checkout test: two simultaneous sales attempted the final available unit. Exactly one transaction succeeded, the other was rejected for insufficient available stock, product quantity ended at zero (not negative), and shift cash reconciled with zero variance.
 - VAT was reset in staging to disabled with no configured rate after the test. Production VAT remains unconfigured until explicitly confirmed.
 - Added exact sale-item batch allocation records and manager-only full-sale void: original FIFO layers are restored, legacy units return as unaged stock, refunds are recorded against original payment methods, and the sale is marked voided. Staging tested mixed FIFO + legacy consumption and exact restoration, duplicate-void protection path, refund ledger and shift cash reconciliation after void.
 - Added manager-only reporting RPC for net sales ex VAT, GP/margin, COGS, posted purchases, current FIFO/legacy inventory valuation, daily sales, top products and recent receipts/voids. Staging report query returned expected totals and separated voided receipts from completed sales.
@@ -116,7 +117,7 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Full RLS tests using real browser sessions for admin, manager, cashier and customer.
 - Reversal/correction flow and draft GRN cancellation.
 - Partial line-level returns and partial refunds (full-sale void is now implemented).
-- Concurrency/race tests for simultaneous POS sales, stock-out, and receipt posting.
+- Additional concurrency/race tests for simultaneous GRN posting and POS sale vs stock-out remain pending; simultaneous POS sales for the final unit passed.
 - Browser end-to-end Playwright test passed on GitHub Actions run 49538102869: invoice draft, product lookup, GRN creation, verification, posting, plus mobile/tablet/desktop layout checks (4 tests passed). The browser test uses a mocked Supabase client; actual RPC/database behavior is covered by the separate staging SQL tests.
 - This harness is not a full clone of production; production-specific triggers and all surrounding migrations still require a disposable full-schema staging clone or a reviewed migration replay.
 
