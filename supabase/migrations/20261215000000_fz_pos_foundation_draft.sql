@@ -184,7 +184,10 @@ declare t text;
 begin
   foreach t in array array['purchase_invoices','purchase_invoice_lines','inventory_batches','pos_stock_outs','pos_sales','pos_sale_items','pos_payments','pos_register_sessions'] loop
     execute format('drop policy if exists %I on public.%I', t||'_admin_read', t);
-    execute format('create policy %I on public.%I for select to authenticated using ((select public.is_admin()))', t||'_admin_read', t);
+    execute format(
+      'create policy %I on public.%I for select to authenticated using ((select public.is_admin()) or exists (select 1 from public.pos_staff s where s.user_id = (select auth.uid()) and s.active and s.staff_role = ''manager''))',
+      t||'_admin_read', t
+    );
   end loop;
 end $$;
 
