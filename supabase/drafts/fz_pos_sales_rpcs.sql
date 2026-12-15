@@ -126,6 +126,9 @@ begin
   select round(v_session.opening_cash
     +coalesce((select sum(p.amount) from public.pos_payments p join public.pos_sales s on s.id=p.sale_id
                 where s.register_session_id=p_session_id and s.status in ('completed','voided','partially_returned','returned') and p.payment_method='cash'),0)
+    -coalesce((select sum(s.change_given) from public.pos_sales s
+                where s.register_session_id=p_session_id
+                  and exists(select 1 from public.pos_payments p where p.sale_id=s.id and p.payment_method='cash')),0)
     -coalesce((select sum(r.amount) from public.pos_refunds r join public.pos_sales s on s.id=r.sale_id
                 where s.register_session_id=p_session_id and r.refund_method='cash'),0),2)
     into v_expected;
@@ -180,6 +183,8 @@ declare
   v_line_total numeric(12,2);
   v_grand_total numeric(12,2) := 0;
   v_payment_total numeric(12,2) := 0;
+  v_cash_tendered numeric(12,2) := 0;
+  v_change_due numeric(12,2) := 0;
   v_payment jsonb;
   v_method text;
   v_amount numeric(12,2);
@@ -226,7 +231,7 @@ begin
     end if;
     return jsonb_build_object('sale_id',v_existing.id,'receipt_number',v_existing.receipt_number,
       'subtotal',v_existing.subtotal,'discount_total',v_existing.discount_total,
-      'vat_total',v_existing.vat_total,'grand_total',v_existing.grand_total,
+      'vat_total',v_existing.vat_total,'grand_total',v_existing.grand_total,'change_due',v_existing.change_given,
       'status',v_existing.status,'idempotent_replay',true);
   end if;
 
@@ -325,18 +330,23 @@ begin
       raise exception 'Payment method or amount is invalid';
     end if;
     v_payment_total:=v_payment_total+v_amount;
+    if v_method='cash' then v_cash_tendered:=v_cash_tendered+v_amount; end if;
   end loop;
-  if round(v_payment_total,2)<>v_grand_total then
-    raise exception 'Payment total % does not equal sale total %',round(v_payment_total,2),v_grand_total;
+  if round(v_payment_total,2)<v_grand_total then
+    raise exception 'Payment total % is less than sale total %',round(v_payment_total,2),v_grand_total;
+  end if;
+  v_change_due:=round(v_payment_total-v_grand_total,2);
+  if v_change_due>v_cash_tendered then
+    raise exception 'Change due cannot exceed cash tendered';
   end if;
 
   insert into public.pos_sales
     (register_session_id,cashier_id,customer_name,customer_phone,subtotal,discount_total,vat_total,
-     grand_total,status,idempotency_key,request_fingerprint)
+     grand_total,change_given,status,idempotency_key,request_fingerprint)
   values
     (p_register_session_id,(select auth.uid()),nullif(left(btrim(coalesce(p_customer_name,'')),150),''),
      nullif(left(btrim(coalesce(p_customer_phone,'')),40),''),v_subtotal,v_discount,v_vat_total,
-     v_grand_total,'completed',p_idempotency_key,v_fingerprint)
+     v_grand_total,v_change_due,'completed',p_idempotency_key,v_fingerprint)
   returning id,receipt_number into v_sale_id,v_receipt;
 
   -- Consume oldest unreserved receipt layers first, then legacy/unaged stock.
@@ -416,7 +426,7 @@ begin
 
   return jsonb_build_object('sale_id',v_sale_id,'receipt_number',v_receipt,
     'subtotal',v_subtotal,'discount_total',v_discount,'vat_total',v_vat_total,
-    'grand_total',v_grand_total,'status','completed','idempotent_replay',false);
+    'grand_total',v_grand_total,'change_due',v_change_due,'status','completed','idempotent_replay',false);
 end;
 $fn$;
 
