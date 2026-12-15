@@ -44,6 +44,7 @@ The isolated free-tier `FZ POS Staging` project (ref `tvxowtexxhhlzvbgvoau`) has
 - GRN cancellation with no stock change; guarded posted-GRN reversal with stock/movement/batch history preserved.
 - Product registration as storefront draft, legacy/unaged opening stock and stock-out movement.
 - POS sale, VAT settings, split payments, cash register open/close, idempotency and cashier discount/reserved-stock guards.
+- Full-sale void with FIFO batch restoration, cash/card refund ledger entries and cashier-shift cash reconciliation; partial line returns remain deferred.
 - Supplier master import, payment record/reversal and outstanding-balance calculation.
 - Manager-only reports, cashier-safe product search and denial of cashier access to stock-out, supplier balances and GP reports.
 
