@@ -1,39 +1,61 @@
 # FZ POS — Database Integration Design (review draft)
 
-## Current production model confirmed by read-only audit
-- `products.quantity` and `products.reserved_quantity` are the shared stock counters.
-- `inventory_movements` is append-only (UPDATE/DELETE trigger blocks edits).
-- Existing `admin_stock_move` locks product rows, checks reservations and writes a movement.
-- Online checkout reserves stock; order completion consumes quantity and reservation; cancellation/rejection releases reservation.
-- `products.status` is storefront state (`draft/published/archived`); POS enablement must remain independent.
-- `products.fulfillment_type` distinguishes `own_stock` and `dropshipping`; dropship items must not consume shop stock by default.
-- `suppliers` currently has name, website, contact, notes, active and timestamps; add detailed fields without replacing existing supplier records.
-- Key tables already have RLS enabled. Inventory movements are admin-readable and append-only.
+## Confirmed production model (read-only audit)
+- `products.quantity` and `products.reserved_quantity` remain the shared FZ Cart / FZ POS stock source of truth.
+- `inventory_movements` is append-only; POS operational writes are through reviewed server-side RPCs.
+- Online checkout reserves stock; order completion consumes stock and reservation; cancellation releases reservations.
+- `products.status` remains storefront publication state (`draft/published/archived`). POS enablement is a separate `pos_enabled` flag.
+- `fulfillment_type='dropshipping'` products are excluded from physical POS stock, GRN and stock-out operations.
+- Production was audited read-only. No POS schema or data changes have been applied to the production Supabase project.
 
 ## Design rules
-1. One shared inventory source; do not create a second quantity counter.
-2. GRN drafts and verification do not change stock. Only the authorized posting transaction changes stock.
-3. GRN posting must lock invoice and products, validate received quantities, prevent duplicate posting, create receipt batches, update product quantities and append movement records atomically.
-4. Aging is FIFO receipt-layer based. New receipts create layers; sales consume the oldest available layers. Historical inventory without batch records must be shown as **legacy/unaged**, never assigned a fabricated GRN date.
-5. GP% = (net selling price - cost basis) / net selling price × 100. Store cost snapshots per sale line; use FIFO batch cost for new POS sales. Clearly label margin vs markup.
-6. POS sale completion must lock products in deterministic product-id order, respect reserved quantities, write sale/payment/item records and stock movements in one transaction, and use idempotency keys.
-7. Stock out requires an allowed reason and manager authorization; use a reversal/correction record rather than deleting posted records.
-8. Staff role records are separate from storefront customer profile roles. Never elevate a customer profile to manager implicitly.
-9. Product archive/publication is not changed by POS activation. A separate `pos_enabled` flag controls counter availability.
-10. Branch transfers are deliberately deferred; schema starts with single-shop operation.
+1. Shared stock only. Never create a second stock counter.
+2. Draft invoices and GRNs never change stock. Only a verified, posted GRN changes stock.
+3. GRN posting locks the invoice/products, validates received quantities, updates shared stock, writes an inventory movement and creates a FIFO batch atomically.
+4. POS sales lock products in stable ID order, protect reserved stock, validate prices/tax/discount/payment server-side and use an idempotency key.
+5. FIFO receipt batches supply age and cost provenance. Legacy inventory without a trustworthy GRN date remains **Legacy / Unaged**.
+6. GP = net sales excluding VAT less sale-line cost snapshots. Margin % = GP / net sales × 100. Historical GP must not change when today's product cost changes.
+7. Posted GRNs, sales, payments and audit entries are not deleted. Safe GRN reversal is permitted only when its units remain unused in the original FIFO batches and it is the invoice's only posted GRN.
+8. Cashiers use a safe product-search RPC that does not expose purchase cost, supplier balances or GP reports. Manager/admin financial access is separate.
+9. Supplier payments are append-only; corrections are reversal entries. Supplier balance = opening balance + posted purchase invoices − net payments.
+10. Single shop and online-first are the initial scope. Branch transfer and offline billing are deferred.
 
-## Migration draft status
-`supabase/drafts/20261215000000_fz_pos_foundation_draft.sql` is additive and NOT APPLIED. It is intentionally stored outside `supabase/migrations/` so it cannot be picked up accidentally by a normal migration push.
-It creates purchasing, batch ageing, POS sales/payment/session structures and adds product barcode/POS enablement and supplier detail fields. It intentionally does not expose client-side write policies.
+## Draft SQL files and apply order (staging only)
+These files are kept in `supabase/drafts/`, not `supabase/migrations/`. They must not be applied to production until a full backup, complete staging replay, review and separate explicit production approval are complete.
 
-Additional draft files:
-- `supabase/drafts/fz_pos_invoice_grn_schema.sql`: separate GRN headers/lines for sequential partial deliveries and append-only invoice event history.
-- `supabase/drafts/fz_pos_grn_rpcs.sql`: manager-only invoice create/edit, server-calculated line totals, normalized duplicate invoice-number check, GRN creation, verification, and atomic posting.
-- `supabase/drafts/GRN_TEST_PLAN.md`: staging-only validation cases.
+1. `20261215000000_fz_pos_foundation_draft.sql` — product barcode/POS flag, staff, purchase invoice, FIFO batch, stock-out, sales, payments and register tables with RLS.
+2. `fz_pos_invoice_grn_schema.sql` — GRN header/lines, invoice audit events, GRN-linked batch provenance and reversal event constraints.
+3. `fz_pos_grn_rpcs.sql` — invoice draft, partial/final GRN, verification, posting, cancellation and guarded posted-GRN reversal.
+4. `fz_pos_inventory_rpcs.sql` — stock-out, supplier master, supplier bulk import, product register, product bulk import and cashier-safe product search.
+5. `fz_pos_sales_schema.sql` — POS session/sales extensions, VAT settings and cashier read policies.
+6. `fz_pos_sales_rpcs.sql` — register open/close, settings, server-side POS sale, split payments, discount permission, FIFO batch consumption and cost snapshots.
+7. `fz_pos_staff_rpcs.sql` — manager/admin staff assignment and staff roster.
+8. `fz_pos_supplier_ledger_schema.sql` — append-only supplier payment ledger.
+9. `fz_pos_management_rpcs.sql` — supplier balances/payment/reversal ledger and manager-only sales, GP, margin and inventory reports.
 
-Workflow: save/edit invoice draft → create a GRN for actual received quantities → verify cost/VAT and final-delivery variance → manager approval where needed → post GRN. Only posting increments shared stock. Partial receipts create separate FIFO layers and can be posted sequentially; only one draft/verified GRN is allowed per invoice at a time. Invoice editing is blocked after the first GRN is created. The invoice closes after all ordered quantities are received or a manager approves a final short delivery.
+## Staging verification completed
+The isolated free-tier `FZ POS Staging` project (ref `tvxowtexxhhlzvbgvoau`) has been used for SQL exercises. No production records were copied. Tested cases include:
+- Invoice draft totals and duplicate supplier invoice protection.
+- Draft GRN no-stock-change, partial/final receipts, verify/post, reserved quantity preservation and duplicate post rejection.
+- FIFO batch creation and actual received cost snapshots.
+- GRN cancellation with no stock change; guarded posted-GRN reversal with stock/movement/batch history preserved.
+- Product registration as storefront draft, legacy/unaged opening stock and stock-out movement.
+- POS sale, VAT settings, split payments, cash register open/close, idempotency and cashier discount/reserved-stock guards.
+- Supplier master import, payment record/reversal and outstanding-balance calculation.
+- Manager-only reports, cashier-safe product search and denial of cashier access to stock-out, supplier balances and GP reports.
 
-These SQL files are review drafts, not tested or production-ready. They require a disposable staging database, role tests, concurrency/rollback tests and a full SQL/security review before production approval. Frontend wiring, audited draft-GRN cancellation, invoice discounts/freight/credit notes, supplier payments, FIFO consumption on sale, returns/void and import validation remain follow-up work.
+This is not a full production-schema replay or a real-auth browser certification. The staging harness is schema-compatible but not a byte-for-byte production clone. Concurrency/race testing, full role sessions against real staging Auth, backup/restore rehearsal and a full security review remain release gates.
 
-## Known rollout gap
-Existing on-hand stock has no reliable receipt-batch provenance in the current schema. It must be presented as legacy/unaged until new GRNs are posted; do not manufacture historical batches from current quantity.
+## Frontend status
+The feature branch includes the authenticated POS dashboard, billing, purchase/GRN, supplier master/payment ledger, product register, stock-out, aging, movement history, purchase history, reports/GP, staff/shifts and settings pages. Browser regression tests are run through GitHub Actions. The pages must not be described as live production until the matching reviewed SQL is installed and tested in the correct environment.
+
+## Known deferred scope / release gates
+- Branch transfers (deferred by the single-shop decision).
+- Offline billing (online-first).
+- Sales returns/voids and supplier credit notes require a separate auditable workflow.
+- Full staging replay against the actual production schema, concurrency testing and real-login browser tests.
+- Production backup, migration review and explicit production approval. Leaked-password protection remains disabled on the current production Free plan; no paid plan change is assumed.
+- GitHub Pages deployment must be checked after code merge; merging code alone does not install database schema or grant POS access.
+
+## Stock provenance
+Existing on-hand inventory without reliable receipt provenance is shown as **Legacy / Unaged**. Do not create historical FIFO batches from current quantity or invent GRN dates.
