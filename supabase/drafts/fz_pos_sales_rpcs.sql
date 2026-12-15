@@ -125,7 +125,7 @@ begin
   end if;
   select round(v_session.opening_cash
     +coalesce((select sum(p.amount) from public.pos_payments p join public.pos_sales s on s.id=p.sale_id
-                where s.register_session_id=p_session_id and s.status='completed' and p.payment_method='cash'),0)
+                where s.register_session_id=p_session_id and s.status in ('completed','voided','partially_returned','returned') and p.payment_method='cash'),0)
     -coalesce((select sum(r.amount) from public.pos_refunds r join public.pos_sales s on s.id=r.sale_id
                 where s.register_session_id=p_session_id and r.refund_method='cash'),0),2)
     into v_expected;
