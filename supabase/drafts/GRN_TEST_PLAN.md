@@ -39,7 +39,7 @@ Status: **Partially executed in isolated staging**. See the execution record bel
 ## Current limitations / decisions
 - Invoice discounts, credit notes, freight and invoice-level rounding are not modelled yet; current invoice total must equal sum of line subtotal plus line VAT.
 - The current workflow allows one open GRN per invoice at a time, but supports sequential partial deliveries.
-- Draft/verified GRN cancellation is now handled by `pos_cancel_grn`; it requires a reason, preserves lines and audit history, and never changes stock. Posted GRNs remain immutable. Staging verification of this new RPC is pending.
+- Draft/verified GRN cancellation is handled by `pos_cancel_grn`; it requires a reason, preserves lines and audit history, and never changes stock. Posted GRNs remain immutable. Staging tests passed for successful cancellation, unchanged quantity/reservations, one audit event, missing-reason rejection, posted-GRN rejection, cashier denial and anon execute denial.
 - Purchase returns/reversals, supplier payments, FIFO consumption on sales, and frontend wiring remain separate phases.
 - Legacy stock without receipt layers must display as Legacy / Unaged.
 
@@ -77,6 +77,13 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - 4 test invoices, 4 GRNs, 3 FIFO batches, 3 purchase movements, 14 invoice audit events.
 - Test product quantity: 18; reserved quantity: 2.
 - All records are disposable test data in staging.
+
+### Follow-up cancellation test results
+- Staging RPC `pos_cancel_grn` installed and exercised using the isolated admin/cashier test identities.
+- Draft GRN cancelled with a required reason; resulting status `cancelled`, verification status `rejected`, one `cancelled` audit event.
+- Product stock remained quantity `18`, reserved quantity `2` before/after.
+- Empty reason rejected; posted GRN cancellation rejected; cashier invocation rejected with manager permission error; `anon` lacks EXECUTE.
+- GitHub Actions browser run 49612544338 completed successfully after the UI addition.
 
 ### Not yet certified
 - Full concurrency/race test with parallel sessions.
