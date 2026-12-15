@@ -111,6 +111,13 @@ begin
       ) x2 on true
       where s2.status='completed' and s2.created_at>=(p_from::timestamp at time zone 'Asia/Dubai') and s2.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
       group by s2.created_at::date) d),'[]'::jsonb),
+  'recent_sales',coalesce((select jsonb_agg(jsonb_build_object('sale_id',q.id,'receipt_number',q.receipt_number,'created_at',q.created_at,'grand_total',q.grand_total,'status',q.status,'gp',coalesce(x.gp,0)) order by q.created_at desc)
+    from (select s3.id,s3.receipt_number,s3.created_at,s3.grand_total,s3.status from public.pos_sales s3
+      where s3.created_at>=(p_from::timestamp at time zone 'Asia/Dubai')
+        and s3.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
+      order by s3.created_at desc limit 10) q
+    left join lateral(select sum(si.line_total-si.vat_amount-si.unit_cost_snapshot*si.quantity) gp
+      from public.pos_sale_items si where si.sale_id=q.id) x on true),'[]'::jsonb),
   'top_products',coalesce((select jsonb_agg(jsonb_build_object('product_name',q.product_name,'units',q.units,'net_sales',q.net_sales,'gross_profit',q.gp) order by q.net_sales desc)
    from (select si.product_name_snapshot product_name,sum(si.quantity) units,sum(si.line_total-si.vat_amount) net_sales,
      sum(si.line_total-si.vat_amount-si.unit_cost_snapshot*si.quantity) gp
