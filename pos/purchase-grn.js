@@ -42,7 +42,7 @@ function invoiceForm(){
  if(state.invoice&&state.invoice.supplier_id)$('#pi-supplier').value=state.invoice.supplier_id;
  renderLines();
  if(!locked){$('#pi-add').onclick=addLine;$('#pi-save').onclick=saveInvoice;$('#pi-clear').onclick=function(){state.lines=[];renderLines();};}
- $('#pi-new').onclick=function(){state.invoiceId=null;state.invoice=null;state.lines=[];invoiceForm();};
+ $('#pi-new').onclick=function(){state.invoiceId=null;state.invoice=null;state.invoiceLocked=false;state.lines=[];invoiceForm();};
  if(edit){$('#pi-grn').onclick=grnWorkspace;if(!state.lines.length)loadLines();}
 }
 async function loadLines(){
@@ -61,7 +61,7 @@ function renderLines(){
  body.innerHTML=state.lines.length?state.lines.map(function(l,i){return '<tr><td><strong>'+esc(l.name)+'</strong><small>'+esc(l.barcode||'No barcode')+'</small></td><td>'+l.qty+'</td><td>'+money(l.cost)+'</td><td>'+Number(l.vat).toFixed(2)+'%</td><td>'+money(l.qty*l.cost*(1+l.vat/100))+'</td><td><button class="pos-icon-btn" data-remove="'+i+'">×</button></td></tr>';}).join(''):'<tr><td colspan="6" class="pos-empty">No items added yet.</td></tr>';
  var sub=state.lines.reduce(function(s,l){return s+l.qty*l.cost;},0),vat=state.lines.reduce(function(s,l){return s+l.qty*l.cost*l.vat/100;},0);
  $('#pi-sub').textContent=money(sub);$('#pi-vat-total').textContent=money(vat);$('#pi-total').textContent=money(sub+vat);
- body.onclick=function(e){var b=e.target.closest('[data-remove]');if(b){state.lines.splice(Number(b.dataset.remove),1);renderLines();}};
+ body.onclick=function(e){if(state.invoiceLocked)return;var b=e.target.closest('[data-remove]');if(b){state.lines.splice(Number(b.dataset.remove),1);renderLines();}};
 }
 async function saveInvoice(){
  try{
