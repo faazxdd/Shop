@@ -19,6 +19,7 @@ declare
   v_batch record;
   v_batch_total bigint := 0;
   v_legacy_available bigint := 0;
+  v_fifo_available bigint := 0;
   v_remaining bigint;
   v_take bigint;
   v_new_qty bigint;
@@ -55,9 +56,13 @@ begin
     from public.inventory_batches
    where product_id=p_product_id
      and remaining_quantity > 0;
+  -- Treat reserved units as allocated to the newest receipt layers first.
+  -- This keeps the reserved quantity protected without consuming its FIFO provenance.
+  v_fifo_available := greatest(0,
+    v_batch_total - least(v_batch_total,v_product.reserved_quantity::bigint));
   v_legacy_available := greatest(0,
-    v_product.quantity::bigint - v_product.reserved_quantity::bigint - v_batch_total);
-  v_remaining := p_quantity;
+    v_product.quantity::bigint - v_product.reserved_quantity::bigint - v_fifo_available);
+  v_remaining := least(p_quantity::bigint,v_fifo_available);
 
   for v_batch in
     select id,remaining_quantity
@@ -76,9 +81,10 @@ begin
     v_batch_units := v_batch_units+v_take;
   end loop;
 
-  if v_remaining > v_legacy_available then
+  if p_quantity::bigint - v_batch_units > v_legacy_available then
     raise exception 'Inventory batch quantities do not reconcile with available stock; stock-out blocked';
   end if;
+  v_remaining := p_quantity::bigint - v_batch_units;
 
   v_new_qty := v_product.quantity::bigint-p_quantity;
   perform pg_catalog.set_config('app.inventory_op','on',true);
