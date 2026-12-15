@@ -66,6 +66,7 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Over-receipt is rejected and failed GRN creation leaves no partial GRN header.
 - Invoice editing is blocked after a GRN exists.
 - Function privileges checked: anon cannot execute the POS RPCs; authenticated can invoke them but the RPCs enforce manager/admin authorization.
+- Manager RLS reads were tested for products, suppliers and purchase invoices; cashier RLS reads returned zero purchase/supplier rows.
 
 ### Staging data snapshot after tests
 - 4 test invoices, 4 GRNs, 3 FIFO batches, 3 purchase movements, 14 invoice audit events.
@@ -77,5 +78,5 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Full RLS tests using real browser sessions for admin, manager, cashier and customer.
 - Reversal/correction flow and draft GRN cancellation.
 - FIFO consumption during POS sale (POS sale RPC is not implemented yet).
-- Browser end-to-end run is tracked separately by GitHub Actions.
+- Browser end-to-end Playwright test passed on GitHub Actions run 49538102869: invoice draft, product lookup, GRN creation, verification, posting, plus mobile/tablet/desktop layout checks (4 tests passed). The browser test uses a mocked Supabase client; actual RPC/database behavior is covered by the separate staging SQL tests.
 - This harness is not a full clone of production; production-specific triggers and all surrounding migrations still require a disposable full-schema staging clone or a reviewed migration replay.
