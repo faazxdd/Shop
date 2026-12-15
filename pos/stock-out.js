@@ -15,7 +15,7 @@ async function boot(){
   if(!session){login();return;}state.user=session.user;
   var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
   var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
-  if(!(p&&p.role==='admin')&&!(s&&s.active&&s.staff_role==='manager')){await sb.auth.signOut();login('Manager or admin access is required.');return;}
+  if(!(p&&p.role==='admin')){await sb.auth.signOut();login('Only the Admin account can access Inventory.');return;}
   state.role=p&&p.role==='admin'?'Admin':'Manager';
   await loadMasters();shell();
  }catch(e){view.innerHTML='<section class="so-panel"><h2>Stock Out is not ready</h2><p class="so-muted">'+esc(e.message)+'</p><p class="so-muted">The reviewed POS schema and stock-out RPC must be installed before this module can be used.</p></section>';}
