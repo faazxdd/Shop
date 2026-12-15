@@ -1,15 +1,7 @@
 -- FZ POS staff management RPCs. Draft only; depends on foundation + private.pos_can_manage.
 begin;
 
-grant execute on function private.pos_can_manage() to authenticated;
-
 drop policy if exists pos_staff_manager_read on public.pos_staff;
-create policy pos_staff_manager_read on public.pos_staff
-for select to authenticated
-using (
-  (select public.is_admin())
-  or (select private.pos_can_manage())
-);
 
 create or replace function public.pos_list_staff()
 returns table(
