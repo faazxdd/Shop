@@ -23,6 +23,8 @@ declare
   v_vat numeric(14,2):=0;
   v_discounts numeric(14,2):=0;
   v_count bigint:=0;
+  v_from timestamptz;
+  v_to_exclusive timestamptz;
 begin
   if (select auth.uid()) is null or not private.pos_can_manage() then
     raise exception 'Manager permission required' using errcode='42501';
@@ -30,6 +32,8 @@ begin
   if p_from is null or p_to is null or p_from>p_to or p_to-p_from>366 then
     raise exception 'Select a valid report date range (maximum 367 days)';
   end if;
+  v_from:=p_from::timestamp at time zone 'Asia/Dubai';
+  v_to_exclusive:=(p_to+1)::timestamp at time zone 'Asia/Dubai';
 
   select coalesce(sum(s.grand_total),0),coalesce(sum(s.vat_total),0),
          coalesce(sum(s.discount_total),0),count(*)
