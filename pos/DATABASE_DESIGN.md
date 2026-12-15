@@ -56,7 +56,7 @@ The feature branch includes the authenticated POS dashboard, billing, purchase/G
 ## Known deferred scope / release gates
 - Branch transfers (deferred by the single-shop decision).
 - Offline billing (online-first).
-- Sales returns/voids and supplier credit notes require a separate auditable workflow.
+- Full-sale void/refund is implemented with exact FIFO/legacy stock restoration and original-payment-method refund entries. Partial line-level returns and supplier credit notes remain deferred.
 - Full staging replay against the actual production schema, concurrency testing and real-login browser tests.
 - Production backup, migration review and explicit production approval. Leaked-password protection remains disabled on the current production Free plan; no paid plan change is assumed.
 - GitHub Pages deployment must be checked after code merge; merging code alone does not install database schema or grant POS access.
