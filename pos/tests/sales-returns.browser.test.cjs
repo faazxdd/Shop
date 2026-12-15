@@ -21,6 +21,7 @@ test('Customer Sales Return looks up original receipt and requires Admin PIN for
   await page.setContent(html,{waitUntil:'domcontentloaded'});
   await page.addScriptTag({content:mock});await page.addScriptTag({content:'const sb=window.__sb;'});await page.addScriptTag({content:js});
   await page.evaluate(()=>document.dispatchEvent(new Event('DOMContentLoaded')));
+  await page.locator('#sr-receipt').waitFor({timeout:10000});
   assert.equal(await page.locator('#nav button[data-page="Settings"]').isHidden(),true);
   assert.equal(await page.locator('#nav button[data-page="Purchase & GRN"]').isHidden(),true);
   await page.locator('#sr-receipt').fill('44');await page.locator('#sr-search button').click();
