@@ -484,4 +484,59 @@ grant execute on function public.pos_post_grn(uuid) to authenticated;
 drop function if exists public.pos_record_grn_receipt(uuid,jsonb,date);
 drop function if exists public.pos_verify_purchase_invoice(uuid,boolean,text);
 
+
+
+-- Audited cancellation for an unposted GRN. Posted receipts are immutable and
+-- must be corrected through a separately reviewed reversal workflow.
+create or replace function public.pos_cancel_grn(p_grn_id uuid,p_reason text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_grn public.purchase_grns%rowtype;
+  v_reason text;
+begin
+  if (select auth.uid()) is null or not private.pos_can_manage() then
+    raise exception 'Manager permission required' using errcode='42501';
+  end if;
+  v_reason := nullif(left(btrim(coalesce(p_reason,'')),1000),'');
+  if v_reason is null then raise exception 'Cancellation reason is required'; end if;
+
+  select * into v_grn
+    from public.purchase_grns
+   where id=p_grn_id
+   for update;
+  if not found then raise exception 'GRN not found'; end if;
+  if v_grn.status not in ('draft','verified') then
+    raise exception 'Only an unposted draft or verified GRN can be cancelled';
+  end if;
+
+  perform 1
+    from public.purchase_invoices
+   where id=v_grn.purchase_invoice_id
+   for update;
+
+  update public.purchase_grns
+     set status='cancelled',
+         verification_status='rejected',
+         verification_notes=v_reason,
+         updated_at=now()
+   where id=p_grn_id;
+
+  insert into public.purchase_invoice_events
+    (purchase_invoice_id,event_type,event_data,actor_id)
+  values
+    (v_grn.purchase_invoice_id,'cancelled',
+     jsonb_build_object('grn_id',p_grn_id,'reason',v_reason,'stock_changed',false),
+     (select auth.uid()));
+
+  return jsonb_build_object('grn_id',p_grn_id,'status','cancelled','stock_changed',false);
+end;
+$;
+
+revoke all on function public.pos_cancel_grn(uuid,text) from public,anon;
+grant execute on function public.pos_cancel_grn(uuid,text) to authenticated;
+
 commit;
