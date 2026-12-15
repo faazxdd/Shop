@@ -87,7 +87,7 @@ async function openInvoice(id){
 async function grnWorkspace(){
  if(!state.invoiceId){message('Save invoice first.','error');return;}clearMessage();
  try{
- var invoice=state.invoice||await data(sb.from('purchase_invoices').select('*').eq('id',state.invoiceId).single());
+ var invoice=await data(sb.from('purchase_invoices').select('*').eq('id',state.invoiceId).single());state.invoice=invoice;
  var lines=await data(sb.from('purchase_invoice_lines').select('id,product_name_snapshot,quantity_ordered,quantity_received,unit_cost,vat_rate').eq('invoice_id',state.invoiceId).order('created_at'));
  var grns=await data(sb.from('purchase_grns').select('id,grn_number,received_date,is_final_delivery,status,verification_status,verification_notes').eq('purchase_invoice_id',state.invoiceId).order('created_at',{ascending:false}));
  state.grns=grns;var gl=grns.length?await data(sb.from('purchase_grn_lines').select('grn_id,purchase_invoice_line_id,quantity_received').in('grn_id',grns.map(function(g){return g.id;}))):[];
