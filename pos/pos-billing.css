@@ -29,3 +29,13 @@
 
 /* Small, text-free stock availability indicator. */
 .pb-stock-warning{display:inline-grid;place-items:center;width:19px;height:19px;border:1.5px solid #b67b2a;border-radius:50%;color:#9a651d;font-weight:800;font-size:12px;line-height:1;flex:0 0 19px;background:#fffaf1}
+
+/* Integrated Customer Sales Return section inside the same Cashier POS app. */
+.sr-search{display:flex;gap:10px;max-width:620px;margin-top:14px}
+.sr-search input,.sr-item input,.sr-item select{min-width:0;width:100%;padding:11px;border:1px solid #ddd;border-radius:9px;background:#fff;color:inherit}
+.sr-table{width:100%;border-collapse:collapse;margin-top:16px}
+.sr-table th,.sr-table td{text-align:left;padding:11px 8px;border-bottom:1px solid #e9e9e7;vertical-align:top}
+.sr-item{display:grid;grid-template-columns:minmax(120px,1.4fr) 90px 110px 1fr 120px auto;gap:8px;align-items:center}
+.sr-item small{display:block;color:#888}.sr-check{display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap}
+.sr-table-wrap{overflow:auto}
+@media(max-width:800px){.sr-search{flex-direction:column}.sr-item{grid-template-columns:1fr 1fr}.sr-item .sr-reason{grid-column:1/-1}.sr-table th{display:none}.sr-table,.sr-table tbody,.sr-table tr,.sr-table td{display:block;width:100%}.sr-table tr{border:1px solid #ddd;border-radius:12px;margin:12px 0;padding:10px}.sr-table td{border:0;padding:6px 0}}
