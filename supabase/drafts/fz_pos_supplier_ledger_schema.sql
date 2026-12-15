@@ -14,6 +14,10 @@ create table if not exists public.supplier_payment_entries (
  created_at timestamptz not null default now(),
  check((entry_type='payment' and reverses_entry_id is null) or (entry_type='reversal' and reverses_entry_id is not null))
 );
+drop trigger if exists supplier_payment_entries_append_only on public.supplier_payment_entries;
+create trigger supplier_payment_entries_append_only before update or delete on public.supplier_payment_entries
+for each row execute function private.pos_block_audit_mutation();
+
 create index if not exists supplier_payment_entries_supplier_date_idx on public.supplier_payment_entries(supplier_id,payment_date desc,created_at desc);
 alter table public.supplier_payment_entries enable row level security;
 drop policy if exists supplier_payment_entries_manager_read on public.supplier_payment_entries;
