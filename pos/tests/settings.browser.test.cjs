@@ -16,9 +16,13 @@ test('POS settings are Admin-only and save printer paper layout without exposing
   let html=fs.readFileSync(path.join(root,'pos/settings.html'),'utf8');
   const base=fs.readFileSync(path.join(root,'pos/pos.css'),'utf8'),css=fs.readFileSync(path.join(root,'pos/settings.css'),'utf8'),js=fs.readFileSync(path.join(root,'pos/settings.js'),'utf8');
   html=html.replace('<link rel="stylesheet" href="pos.css">','<style>'+base+'</style>').replace('<link rel="stylesheet" href="settings.css">','<style>'+css+'</style>');
-  html=html.replace('<script src="../vendor/supabase-2.110.1.js"></script><script src="../supabase.js"></script><script src="settings.js"></script>','<script>'+mock+'</script><script>const sb=window.__sb;</script><script>'+js+'</script>');
+  html=html.replace(/<script[^>]*><\/script>/g,'');
   await page.setContent(html,{waitUntil:'domcontentloaded'});
-  await page.locator('#st-paper-size').waitFor();
+  await page.addScriptTag({content:mock});
+  await page.addScriptTag({content:'const sb=window.__sb;'});
+  await page.addScriptTag({content:js});
+  await page.evaluate(()=>document.dispatchEvent(new Event('DOMContentLoaded')));
+  await page.locator('#st-paper-size').waitFor({timeout:10000});
   assert.equal(await page.locator('#st-vat-enabled').count(),0);
   await page.locator('#st-paper-size').selectOption('58mm');
   await page.locator('#st-save').click();
