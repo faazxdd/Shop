@@ -17,7 +17,9 @@
 6. GP = net sales excluding VAT less sale-line cost snapshots. Margin % = GP / net sales × 100. Historical GP must not change when today's product cost changes.
 7. Posted GRNs, sales, payments and audit entries are not deleted. Safe GRN reversal is permitted only when its units remain unused in the original FIFO batches and it is the invoice's only posted GRN.
 8. Cashiers use a safe product-search RPC that does not expose purchase cost, supplier balances or GP reports. Manager/admin financial access is separate.
-9. Supplier payments are append-only; corrections are reversal entries. Supplier balance = opening balance + posted purchase invoices − net payments.
+9. Cash tender records the amount received and calculates change server-side; shift cash reconciliation subtracts change and recorded cash refunds. Full-sale void refunds net cash tender after change, while card/bank refunds still require processing in the external payment provider.
+10. Supplier payments are append-only; corrections are reversal entries. Supplier balance = opening balance + posted purchase invoices − net payments.
+11. Single shop and online-first are the initial scope. Branch transfer and offline billing are deferred.
 10. Single shop and online-first are the initial scope. Branch transfer and offline billing are deferred.
 
 ## Draft SQL files and apply order (staging only)
