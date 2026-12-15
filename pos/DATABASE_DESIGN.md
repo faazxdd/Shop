@@ -24,7 +24,16 @@
 
 ## Migration draft status
 `20261215000000_fz_pos_foundation_draft.sql` is additive and NOT APPLIED.
-It creates purchasing, batch ageing, POS sales/payment/session structures and adds product barcode/POS enablement and supplier detail fields. It intentionally does not expose client-side write policies. Server-side RPC implementation, role assignment workflow, FIFO cost allocation, returns/void, import validation and end-to-end tests remain follow-up work before production deployment.
+It creates purchasing, batch ageing, POS sales/payment/session structures and adds product barcode/POS enablement and supplier detail fields. It intentionally does not expose client-side write policies.
+
+Additional draft files:
+- `supabase/drafts/fz_pos_invoice_grn_schema.sql`: separate GRN headers/lines for sequential partial deliveries and append-only invoice event history.
+- `supabase/drafts/fz_pos_grn_rpcs.sql`: manager-only invoice create/edit, server-calculated line totals, normalized duplicate invoice-number check, GRN creation, verification, and atomic posting.
+- `supabase/drafts/GRN_TEST_PLAN.md`: staging-only validation cases.
+
+Workflow: save/edit invoice draft → create a GRN for actual received quantities → verify cost/VAT and final-delivery variance → manager approval where needed → post GRN. Only posting increments shared stock. Partial receipts create separate FIFO layers and can be posted sequentially; only one draft/verified GRN is allowed per invoice at a time. Invoice editing is blocked after the first GRN is created. The invoice closes after all ordered quantities are received or a manager approves a final short delivery.
+
+These SQL files are review drafts, not tested or production-ready. They require a disposable staging database, role tests, concurrency/rollback tests and a full SQL/security review before production approval. Frontend wiring, audited draft-GRN cancellation, invoice discounts/freight/credit notes, supplier payments, FIFO consumption on sale, returns/void and import validation remain follow-up work.
 
 ## Known rollout gap
 Existing on-hand stock has no reliable receipt-batch provenance in the current schema. It must be presented as legacy/unaged until new GRNs are posted; do not manufacture historical batches from current quantity.
