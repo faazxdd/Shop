@@ -75,10 +75,14 @@ begin
     raise exception 'POS staff permission required' using errcode='42501';
   end if;
   select * into v from public.pos_held_bills
-   where id=p_held_bill_id and status='resumed'
+   where id=p_held_bill_id and status in ('resumed','completed')
      and (cashier_id=(select auth.uid()) or private.pos_can_manage())
    for update;
   if not found then raise exception 'Resumed held bill not found'; end if;
+  if v.status='completed' then
+    if v.completed_sale_id=p_sale_id then return jsonb_build_object('ok',true,'held_bill_id',v.id,'sale_id',p_sale_id,'status','completed','already_completed',true); end if;
+    raise exception 'Held bill was already completed by a different sale';
+  end if;
   select * into v_sale from public.pos_sales
    where id=p_sale_id and cashier_id=(select auth.uid()) and status='completed';
   if not found then raise exception 'Completed sale for this cashier was not found'; end if;
