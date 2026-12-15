@@ -101,8 +101,8 @@ begin
    'valuation',coalesce(max(inv.valuation),0),
    'low_stock_products',coalesce(max(inv.low_stock),0)
   ),
-  'daily_sales',coalesce((select jsonb_agg(jsonb_build_object('date',d.day,'net_sales',d.net_sales,'gross_profit',d.gp) order by d.day)
-    from (select s2.created_at::date day,sum(s2.grand_total-s2.vat_total) net_sales,sum(coalesce(x2.gp_total,0)) gp
+  'daily_sales',coalesce((select jsonb_agg(jsonb_build_object('date',d.sales_date,'net_sales',d.net_sales,'gross_profit',d.gp) order by d.sales_date)
+    from (select s2.created_at::date as sales_date,sum(s2.grand_total-s2.vat_total) net_sales,sum(coalesce(x2.gp_total,0)) gp
       from public.pos_sales s2 left join lateral(
        select sum(si.line_total-si.vat_amount-si.unit_cost_snapshot*si.quantity) gp_total
        from public.pos_sale_items si where si.sale_id=s2.id
