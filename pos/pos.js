@@ -28,7 +28,7 @@ async function dashboard(){
    salesTotal=report.sales.grand_total;profit=report.sales.gross_profit;lowStock=report.inventory.low_stock_products;aged=report.inventory.aging_90_plus_units;inventory=report.inventory;
   }else{
    const start=new Date();start.setHours(0,0,0,0);const end=new Date(start);end.setDate(end.getDate()+1);
-   const rows=await data(sb.from("pos_sales").select("grand_total").in("status",["completed","partially_returned","returned"]).gte("created_at",start.toISOString()).lt("created_at",end.toISOString()));
+   const rows=await data(sb.from("pos_sales").select("grand_total").eq("cashier_id",currentUser.id).in("status",["completed","partially_returned","returned"]).gte("created_at",start.toISOString()).lt("created_at",end.toISOString()));
    const returns=await data(sb.from("pos_sale_returns").select("refund_total").eq("cashier_id",currentUser.id).gte("created_at",start.toISOString()).lt("created_at",end.toISOString()));
    salesTotal=(rows||[]).reduce((a,x)=>a+Number(x.grand_total||0),0)-(returns||[]).reduce((a,x)=>a+Number(x.refund_total||0),0);
   }
