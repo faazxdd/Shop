@@ -30,4 +30,5 @@ jobs:
           node --check pos/stock-movement.js
           node --check pos/suppliers.js
           node --check pos/product-register.js
+          node --check pos/pos-billing.js
           timeout 60s node --test pos/tests/*.browser.test.cjs
