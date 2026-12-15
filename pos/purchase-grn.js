@@ -58,7 +58,7 @@ function addLine(){
 }
 function renderLines(){
  var body=$('#pi-lines');if(!body)return;
- body.innerHTML=state.lines.length?state.lines.map(function(l,i){return '<tr><td><strong>'+esc(l.name)+'</strong><small>'+esc(l.barcode||'No barcode')+'</small></td><td>'+l.qty+'</td><td>'+money(l.cost)+'</td><td>'+Number(l.vat).toFixed(2)+'%</td><td>'+money(l.qty*l.cost*(1+l.vat/100))+'</td><td><button class="pos-icon-btn" data-remove="'+i+'">×</button></td></tr>';}).join(''):'<tr><td colspan="6" class="pos-empty">No items added yet.</td></tr>';
+ body.innerHTML=state.lines.length?state.lines.map(function(l,i){return '<tr><td><strong>'+esc(l.name)+'</strong><small>'+esc(l.barcode||'No barcode')+'</small></td><td>'+l.qty+'</td><td>'+money(l.cost)+'</td><td>'+Number(l.vat).toFixed(2)+'%</td><td>'+money(l.qty*l.cost*(1+l.vat/100))+'</td><td>'+(state.invoiceLocked?'':'<button class="pos-icon-btn" data-remove="'+i+'">×</button>')+'</td></tr>';}).join(''):'<tr><td colspan="6" class="pos-empty">No items added yet.</td></tr>';
  var sub=state.lines.reduce(function(s,l){return s+l.qty*l.cost;},0),vat=state.lines.reduce(function(s,l){return s+l.qty*l.cost*l.vat/100;},0);
  $('#pi-sub').textContent=money(sub);$('#pi-vat-total').textContent=money(vat);$('#pi-total').textContent=money(sub+vat);
  body.onclick=function(e){if(state.invoiceLocked)return;var b=e.target.closest('[data-remove]');if(b){state.lines.splice(Number(b.dataset.remove),1);renderLines();}};
@@ -127,5 +127,8 @@ async function postGrn(id){
  try{busy(true);var r=await call('pos_post_grn',{p_grn_id:id});message('GRN posted. '+r.units_added+' units added across '+r.products_updated+' products.','success');await grnWorkspace();await manageGrn(id);}
  catch(e){message(e.message||'Posting failed.','error');}finally{busy(false);}
 }
-document.addEventListener('DOMContentLoaded',boot);
+document.addEventListener('DOMContentLoaded',function(){
+ var nav=$('#nav');if(nav)nav.addEventListener('click',function(e){var b=e.target.closest('button[data-page]');if(!b||b.dataset.page==='Purchase & GRN')return;message(b.dataset.page+' module is not connected yet. Purchase & GRN is the active workspace.','info');});
+ boot();
+});
 })();
