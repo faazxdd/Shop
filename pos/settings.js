@@ -11,12 +11,25 @@ async function boot(){
   if(!session){login();return;}
   var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
   if(!(p&&p.role==='admin')){await sb.auth.signOut();login('Only the Admin ID can access printer settings.');return;}
-  render();
+  var pinStatus=await data(sb.rpc('pos_admin_pin_status',{}));
+  if(pinStatus&&pinStatus.configured)pinLogin();else pinSetup();
  }catch(e){view.innerHTML='<section class="st-panel"><h2>Printer settings are not ready</h2><p class="st-muted">'+esc(e.message)+'</p></section>';}
 }
 function login(error){
  view.innerHTML='<section class="st-panel"><h2>Admin access</h2><p class="st-muted">Sign in with the Admin ID to configure receipt printing.</p><form id="st-login"><p><input name="email" type="email" placeholder="Email" required></p><p><input name="password" type="password" placeholder="Password" required></p><button class="st-btn">Sign in</button></form><p class="st-muted" id="st-login-error">'+esc(error||'')+'</p></section>';
  $('#st-login').onsubmit=async function(e){e.preventDefault();var f=new FormData(e.currentTarget);try{var r=await sb.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(r.error)throw r.error;await boot();}catch(x){$('#st-login-error').textContent=x.message;}};
+}
+function pinSetup(){
+ view.innerHTML='<section class="st-panel"><h2>Create Admin PIN</h2><p class="st-muted">Set a private four-digit PIN. It is stored as a server-side bcrypt hash and is never saved in this browser.</p><form id="st-pin-setup"><p><input id="st-new-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="New 4-digit PIN" required></p><p><input id="st-confirm-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="Confirm PIN" required></p><button class="st-btn">Save Admin PIN</button></form><p class="st-muted" id="st-pin-error"></p></section>';
+ $('#st-pin-setup').onsubmit=async function(e){e.preventDefault();var pin=$('#st-new-pin').value,confirm=$('#st-confirm-pin').value;if(!/^\\d{4}$/.test(pin)||pin!==confirm){$('#st-pin-error').textContent='PINs must match and contain exactly four digits.';return;}try{var result=await data(sb.rpc('pos_admin_pin_set',{p_new_pin:pin,p_current_pin:null}));if(!result.ok)throw Error(result.message||'PIN setup failed.');$('#st-new-pin').value='';$('#st-confirm-pin').value='';await pinUnlock(pin);}catch(err){$('#st-pin-error').textContent=err.message;}};
+}
+function pinLogin(){
+ view.innerHTML='<section class="st-panel"><h2>Admin PIN required</h2><p class="st-muted">Enter the Admin PIN to open printer settings. Five incorrect attempts temporarily lock PIN approval.</p><form id="st-pin-form"><p><input id="st-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="4-digit Admin PIN" required></p><button class="st-btn">Unlock Settings</button></form><p class="st-muted" id="st-pin-error"></p></section>';
+ $('#st-pin-form').onsubmit=async function(e){e.preventDefault();var pin=$('#st-pin').value;if(!/^\\d{4}$/.test(pin)){ $('#st-pin-error').textContent='Enter exactly four digits.';return;}await pinUnlock(pin);};
+}
+async function pinUnlock(pin){
+ try{var result=await data(sb.rpc('pos_admin_pin_authorize',{p_pin:pin,p_action:'settings_access',p_reference:'printer_settings'}));if(!result||!result.ok)throw Error(result&&result.message||'Admin PIN rejected.');render();}
+ catch(e){var error=$('#st-pin-error');if(error)error.textContent=e.message;else message(e.message,'error');}
 }
 function render(){
  var saved=localStorage.getItem('fzpos_paper_size')||'80mm';
