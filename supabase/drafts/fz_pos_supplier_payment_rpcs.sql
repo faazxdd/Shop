@@ -125,6 +125,7 @@ grant execute on function public.pos_get_supplier_ledger(uuid) to authenticated;
 create or replace function public.pos_supplier_balances()
 returns table(
  supplier_id uuid,
+ supplier_name text,
  opening_balance numeric,
  posted_purchases numeric,
  net_payments numeric,
@@ -140,7 +141,7 @@ begin
   raise exception 'Manager permission required' using errcode='42501';
  end if;
  return query
- select s.id,s.opening_balance,
+ select s.id,s.name,s.opening_balance,
    coalesce(i.total,0)::numeric,
    coalesce(p.net_paid,0)::numeric,
    (s.opening_balance+coalesce(i.total,0)-coalesce(p.net_paid,0))::numeric
@@ -166,7 +167,8 @@ returns table(
  payment_method text,
  reference text,
  notes text,
- reverses_entry_id uuid
+ reverses_entry_id uuid,
+ created_at timestamptz
 )
 language plpgsql
 stable
@@ -181,7 +183,7 @@ begin
   raise exception 'Supplier not found';
  end if;
  return query
- select e.id,e.entry_type,e.payment_date,e.amount,e.payment_method,e.reference,e.notes,e.reverses_entry_id
+ select e.id,e.entry_type,e.payment_date,e.amount,e.payment_method,e.reference,e.notes,e.reverses_entry_id,e.created_at
  from public.supplier_payment_entries e
  where e.supplier_id=p_supplier_id
  order by e.payment_date desc,e.created_at desc;
