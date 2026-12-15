@@ -493,7 +493,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_grn public.purchase_grns%rowtype;
   v_reason text;
@@ -534,7 +534,7 @@ begin
 
   return jsonb_build_object('grn_id',p_grn_id,'status','cancelled','stock_changed',false);
 end;
-$;
+$$;
 
 revoke all on function public.pos_cancel_grn(uuid,text) from public,anon;
 grant execute on function public.pos_cancel_grn(uuid,text) to authenticated;
@@ -548,7 +548,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_grn public.purchase_grns%rowtype;
   v_invoice public.purchase_invoices%rowtype;
@@ -619,7 +619,7 @@ begin
   values(v_invoice.id,'grn_reversed',jsonb_build_object('grn_id',p_grn_id,'units_removed',v_units,'reason',v_reason,'stock_changed',true),(select auth.uid()));
   return jsonb_build_object('grn_id',p_grn_id,'status','reversed','units_removed',v_units,'products_updated',v_products,'stock_changed',true);
 end;
-$;
+$$;
 
 revoke all on function public.pos_reverse_grn(uuid,text) from public,anon;
 grant execute on function public.pos_reverse_grn(uuid,text) to authenticated;
