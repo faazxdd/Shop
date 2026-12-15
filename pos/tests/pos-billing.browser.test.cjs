@@ -6,6 +6,7 @@ const {chromium}=require('@playwright/test');
 const root=path.resolve(__dirname,'../..');
 const mock=String.raw`
 (function(){
+ window.crypto.randomUUID=()=> 'test-idempotency-key';
  const db={calls:[],session:null,product:{id:'p1',name:'Test POS Item',sku:'T-001',barcode:'12345',selling_price:10.25,quantity:8,reserved_quantity:2,available_quantity:6}};
  function query(table){let filters=[],limit=null;const rows=()=>{let a=table==='profiles'?[{id:'admin-test',role:'admin'}]:table==='pos_staff'?[]:table==='pos_register_sessions'?(db.session?[db.session]:[]):[];filters.forEach(([k,v])=>a=a.filter(x=>x[k]===v));if(limit!=null)a=a.slice(0,limit);return a;};return {select(){return this;},eq(k,v){filters.push([k,v]);return this;},order(){return this;},limit(n){limit=n;return this;},maybeSingle(){return Promise.resolve({data:rows()[0]||null,error:null});},then(ok,bad){return Promise.resolve({data:rows(),error:null}).then(ok,bad);}};}
  window.__db=db;
