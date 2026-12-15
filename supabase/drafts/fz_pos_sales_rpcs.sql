@@ -70,7 +70,8 @@ begin
   if not found then raise exception 'POS settings are not initialized'; end if;
   return jsonb_build_object('vat_enabled',v.vat_enabled,'vat_rate',v.vat_rate,
     'prices_include_vat',v.prices_include_vat,
-    'cashier_max_discount_percent',v.cashier_max_discount_percent);
+    'cashier_max_discount_percent',v.cashier_max_discount_percent,
+    'receipt_footer',v.receipt_footer);
 end;
 $fn$;
 
