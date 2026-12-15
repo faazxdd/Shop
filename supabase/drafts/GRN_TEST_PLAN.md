@@ -56,6 +56,7 @@ Status: **Partially executed in isolated staging**. See the execution record bel
 - Added Playwright coverage for the Stock Out UI and expanded CI to syntax-check POS JavaScript and run all `*.browser.test.cjs` tests.
 - Added an authenticated manager/admin Aging Stock report that groups remaining receipt-batch quantities into 0–30, 31–60, 61–90 and 90+ day buckets, reports legacy/unaged quantities separately, and preserves reserved quantity as its own column. It is read-only and never invents dates for existing stock.
 - Added a manager/admin read-only Stock Movement ledger page with product/reason search, movement-type filter, before/after quantity and reservation values, timestamp and order reference. Added a manager SELECT-only RLS policy for the append-only ledger; no manager write policy was added.
+- Added supplier master management: create/edit, deactivate/reactivate (no hard delete), supplier details and opening balance. Added CSV import with server-side atomic batch validation (1–500 rows; duplicate names and invalid rows reject the whole batch). Staging tests passed for create, edit, deactivate, two-row bulk import, duplicate-row rejection and cashier denial. Supplier payment ledger and outstanding-balance reconciliation remain pending.
 
 ## Execution record — 2026-12-15
 
