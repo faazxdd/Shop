@@ -82,7 +82,7 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
     assert.match(await page.locator('#pi-total').innerText(),/105\.00/);
     await page.locator('#pi-save').click();console.log('BROWSER_TEST: invoice saved');
     await page.locator('#pi-grn').waitFor();
-    assert.match(await page.locator('#pos-message').innerText(),/Stock has not changed/);
+    assert.equal(await page.evaluate(()=>window.__mockDb.stock),5,'saving an invoice draft must not change stock');
     await page.locator('#pi-grn').click();
     await page.locator('.grn-qty').fill('4');
     await page.locator('#grn-create').click();
