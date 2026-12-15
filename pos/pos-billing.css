@@ -20,3 +20,9 @@
  .pb-receipt .pb-no-print,.pb-no-print{display:none!important}
  .pb-receipt .pb-total{padding:4px 0!important;break-inside:avoid}
 }
+
+.pb-pin-overlay{position:fixed;inset:0;z-index:1000;background:rgba(10,10,10,.58);display:grid;place-items:center;padding:18px}
+.pb-pin-dialog{width:min(100%,380px);background:#fff;color:#171717;border-radius:16px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.25)}
+.pb-pin-dialog h2{margin:0 0 8px}.pb-pin-dialog p{color:#666;font-size:13px;margin:0 0 16px}
+.pb-pin-dialog input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #d5d5d5;border-radius:9px;font-size:18px;letter-spacing:.35em;text-align:center}
+.pb-pin-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
