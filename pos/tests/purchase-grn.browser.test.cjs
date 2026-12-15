@@ -81,7 +81,7 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
     await page.locator('#pi-vat').fill('5');
     await page.locator('#pi-add').click();
     assert.match(await page.locator('#pi-lines').innerText(),/Test Product/);
-    assert.match(await page.locator('#pi-total').innerText(),/105\\.00/);
+    assert.match(await page.locator('#pi-total').innerText(),/105\.00/);
     await page.locator('#pi-save').click();
     await page.locator('#pi-grn').waitFor();
     assert.match(await page.locator('#pos-message').innerText(),/Stock has not changed/);
@@ -93,7 +93,7 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
     await page.locator('#grn-post').waitFor();
     page.on('dialog',d=>d.accept());
     await page.locator('#grn-post').click();
-    await page.locator('#grn-manage').getByText(/Posted\\./).waitFor();
+    await page.locator('#grn-manage').getByText(/Posted\./).waitFor();
     const result=await page.evaluate(()=>({calls:window.__mockDb.calls.map(x=>x.name),stock:window.__mockDb.stock,grn:window.__mockDb.grns[0]}));
     assert.deepEqual(result.calls,['pos_save_purchase_invoice','pos_create_grn','pos_verify_grn','pos_post_grn']);
     assert.equal(result.stock,9);
