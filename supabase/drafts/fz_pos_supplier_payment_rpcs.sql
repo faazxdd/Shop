@@ -121,4 +121,76 @@ grant execute on function public.pos_record_supplier_payment(uuid,numeric,text,d
 grant execute on function public.pos_reverse_supplier_payment(uuid,text) to authenticated;
 grant execute on function public.pos_get_supplier_ledger(uuid) to authenticated;
 
+
+create or replace function public.pos_supplier_balances()
+returns table(
+ supplier_id uuid,
+ opening_balance numeric,
+ posted_purchases numeric,
+ net_payments numeric,
+ outstanding_balance numeric
+)
+language plpgsql
+stable
+security definer
+set search_path=''
+as $fn$
+begin
+ if (select auth.uid()) is null or not private.pos_can_manage() then
+  raise exception 'Manager permission required' using errcode='42501';
+ end if;
+ return query
+ select s.id,s.opening_balance,
+   coalesce(i.total,0)::numeric,
+   coalesce(p.net_paid,0)::numeric,
+   (s.opening_balance+coalesce(i.total,0)-coalesce(p.net_paid,0))::numeric
+ from public.suppliers s
+ left join (
+   select supplier_id,sum(invoice_total) total
+   from public.purchase_invoices where status='posted' group by supplier_id
+ ) i on i.supplier_id=s.id
+ left join (
+   select supplier_id,sum(case when entry_type='payment' then amount else -amount end) net_paid
+   from public.supplier_payment_entries group by supplier_id
+ ) p on p.supplier_id=s.id
+ order by s.name;
+end;
+$fn$;
+
+create or replace function public.pos_supplier_ledger(p_supplier_id uuid)
+returns table(
+ id uuid,
+ entry_type text,
+ payment_date date,
+ amount numeric,
+ payment_method text,
+ reference text,
+ notes text,
+ reverses_entry_id uuid
+)
+language plpgsql
+stable
+security definer
+set search_path=''
+as $fn$
+begin
+ if (select auth.uid()) is null or not private.pos_can_manage() then
+  raise exception 'Manager permission required' using errcode='42501';
+ end if;
+ if not exists(select 1 from public.suppliers where suppliers.id=p_supplier_id) then
+  raise exception 'Supplier not found';
+ end if;
+ return query
+ select e.id,e.entry_type,e.payment_date,e.amount,e.payment_method,e.reference,e.notes,e.reverses_entry_id
+ from public.supplier_payment_entries e
+ where e.supplier_id=p_supplier_id
+ order by e.payment_date desc,e.created_at desc;
+end;
+$fn$;
+
+revoke all on function public.pos_supplier_balances() from public,anon;
+revoke all on function public.pos_supplier_ledger(uuid) from public,anon;
+grant execute on function public.pos_supplier_balances() to authenticated;
+grant execute on function public.pos_supplier_ledger(uuid) to authenticated;
+
 commit;
