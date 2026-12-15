@@ -27,4 +27,5 @@ jobs:
           node --check pos/purchase-grn.js
           node --check pos/stock-out.js
           node --check pos/aging-stock.js
+          node --check pos/stock-movement.js
           timeout 60s node --test pos/tests/*.browser.test.cjs
