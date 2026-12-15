@@ -78,13 +78,13 @@ begin
      and i.posted_at>=p_from::timestamptz
      and i.posted_at<(p_to+1)::timestamptz;
 
-  select coalesce(jsonb_agg(x order by x->>'product_name'),'[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('product_name',x.product_name,'units',x.units,
+      'net_sales',x.net_sales,'gp',x.gp) order by x.net_sales desc),'[]'::jsonb)
     into v_top
     from (
-      select jsonb_build_object('product_name',i.product_name_snapshot,
-        'units',sum(i.quantity),
-        'net_sales',round(sum(i.line_total-i.vat_amount),2),
-        'gp',round(sum(i.line_total-i.vat_amount-i.unit_cost_snapshot*i.quantity),2)) as x
+      select i.product_name_snapshot as product_name,sum(i.quantity)::bigint as units,
+        round(sum(i.line_total-i.vat_amount),2) as net_sales,
+        round(sum(i.line_total-i.vat_amount-i.unit_cost_snapshot*i.quantity),2) as gp
         from public.pos_sale_items i
         join public.pos_sales s on s.id=i.sale_id
        where s.status='completed'
@@ -93,7 +93,7 @@ begin
        group by i.product_name_snapshot
        order by sum(i.line_total-i.vat_amount) desc
        limit 20
-    ) q;
+    ) x;
 
   select coalesce(jsonb_agg(jsonb_build_object('date',d.day,'net_sales',d.net_sales,'gp',d.gp)
            order by d.day),'[]'::jsonb)
@@ -110,22 +110,27 @@ begin
        group by s.created_at::date
     ) d;
 
-  select coalesce(jsonb_agg(jsonb_build_object(
-      'sale_id',s.id,'receipt_number',s.receipt_number,'created_at',s.created_at,
-      'grand_total',s.grand_total,'status',s.status,
-      'gp',case when s.status='completed' then round(coalesce(sum(i.line_total-i.vat_amount-i.unit_cost_snapshot*i.quantity),0),2) else 0 end,
-      'margin_percent',case when s.status='completed' and coalesce(sum(i.line_total-i.vat_amount),0)<>0
+  with sale_metrics as (
+    select s.id,s.receipt_number,s.created_at,s.grand_total,s.status,
+      case when s.status='completed' then round(coalesce(sum(i.line_total-i.vat_amount-i.unit_cost_snapshot*i.quantity),0),2) else 0 end as gp,
+      case when s.status='completed' and coalesce(sum(i.line_total-i.vat_amount),0)<>0
         then round(coalesce(sum(i.line_total-i.vat_amount-i.unit_cost_snapshot*i.quantity),0)/
-          sum(i.line_total-i.vat_amount)*100,2) else 0 end
-    ) order by s.created_at desc),'[]'::jsonb)
+          sum(i.line_total-i.vat_amount)*100,2) else 0 end as margin_percent
+      from public.pos_sales s
+      left join public.pos_sale_items i on i.sale_id=s.id
+     where s.created_at>=p_from::timestamptz
+       and s.created_at<(p_to+1)::timestamptz
+       and s.status in ('completed','voided','partially_returned','returned')
+     group by s.id
+     order by s.created_at desc
+     limit 100
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'sale_id',id,'receipt_number',receipt_number,'created_at',created_at,
+      'grand_total',grand_total,'status',status,'gp',gp,'margin_percent',margin_percent
+    ) order by created_at desc),'[]'::jsonb)
     into v_recent
-    from public.pos_sales s
-    left join public.pos_sale_items i on i.sale_id=s.id
-   where s.created_at>=p_from::timestamptz
-     and s.created_at<(p_to+1)::timestamptz
-     and s.status in ('completed','voided','partially_returned','returned')
-   group by s.id
-   limit 100;
+    from sale_metrics;
 
   return jsonb_build_object('sales',v_sales,'inventory',v_inventory,
     'purchases',v_purchases,'top_products',v_top,'daily_sales',v_daily,
