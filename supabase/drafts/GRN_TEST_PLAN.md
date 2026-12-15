@@ -105,6 +105,7 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - VAT was reset in staging to disabled with no configured rate after the test. Production VAT remains unconfigured until explicitly confirmed.
 - Added Settings UI for manager/admin VAT mode, inclusive/exclusive pricing, cashier discount cap and receipt footer. Added Staff & Shifts UI, admin-only role assignment by existing Auth email, manager/admin roster and shift oversight. Staff RPC staging test passed; manager roster access verified and the test account restored to cashier.
 - Added Playwright browser tests for POS Billing and Settings in addition to GRN, Stock Out, Suppliers and Product Register.
+- Added Purchase History invoice/line view and Reports & GP dashboard: completed sales, net revenue ex VAT, COGS from sale cost snapshots, gross profit/margin, posted purchases, FIFO/legacy inventory valuation and low-stock alerts. Both are manager/admin only. Supplier payment allocation/outstanding balances are not represented as complete.
 
 ### Not yet certified
 - Full concurrency/race test with parallel sessions.
