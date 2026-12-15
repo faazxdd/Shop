@@ -22,4 +22,8 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run browser workflow tests
-        run: timeout 60s node --test pos/tests/purchase-grn.browser.test.cjs
+        run: |
+          node --check pos/pos.js
+          node --check pos/purchase-grn.js
+          node --check pos/stock-out.js
+          timeout 60s node --test pos/tests/*.browser.test.cjs
