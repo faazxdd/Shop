@@ -86,9 +86,11 @@ Deno.serve(async (req: Request) => {
   if (action === "reset_password") {
     const password = String(body.temporary_password || "");
     if (password.length < 8 || password.length > 72) return reply({ error: "Temporary password must be 8 to 72 characters" }, 400);
+    const { data: existingUser, error: getUserError } = await admin.auth.admin.getUserById(staffRow.user_id);
+    if (getUserError || !existingUser.user) return reply({ error: "Could not load staff account" }, 500);
     const { error } = await admin.auth.admin.updateUserById(staffRow.user_id, {
       password,
-      user_metadata: { must_change_password: true },
+      user_metadata: { ...(existingUser.user.user_metadata || {}), must_change_password: true },
     });
     if (error) return reply({ error: "Could not reset staff password" }, 400);
     await admin.from("pos_staff_admin_audit").insert({
