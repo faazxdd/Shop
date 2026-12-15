@@ -10,5 +10,10 @@ grant select on table
   public.pos_register_sessions,
   public.pos_sale_item_batches,
   public.pos_shop_settings,
-  public.pos_stock_outs
+  public.pos_stock_outs,
+  public.purchase_invoices,
+  public.purchase_invoice_lines,
+  public.purchase_grns,
+  public.purchase_grn_lines,
+  public.inventory_batches
 to authenticated;
