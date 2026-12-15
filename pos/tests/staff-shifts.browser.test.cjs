@@ -20,7 +20,7 @@ test('Admin can assign POS staff and review shift reconciliation',{timeout:12000
   html=html.replace('<link rel="stylesheet" href="pos.css">','<style>'+base+'</style>').replace('<link rel="stylesheet" href="staff-shifts.css">','<style>'+css+'</style>');
   html=html.replace('<script src="../vendor/supabase-2.110.1.js"></script><script src="../supabase.js"></script><script src="staff-shifts.js"></script>','<script>'+mock+'</script><script>const sb=window.__sb;</script><script>'+js+'</script>');
   await page.setContent(html,{waitUntil:'domcontentloaded'});
-  await page.getByText('Test Cashier',{exact:true}).waitFor();
+  await page.locator('#ss-staff').getByText('Test Cashier',{exact:true}).waitFor();
   await page.locator('#ss-email').fill('new-cashier@example.invalid');
   await page.locator('#ss-name').fill('New Cashier');
   await page.locator('#ss-role').selectOption('cashier');
@@ -30,6 +30,6 @@ test('Admin can assign POS staff and review shift reconciliation',{timeout:12000
   const args=await page.evaluate(()=>window.__db.calls.find(x=>x.name==='pos_assign_staff').args);
   assert.equal(args.p_staff_role,'cashier');
   assert.equal(args.p_active,true);
-  await page.getByText('AED 150.00',{exact:true}).waitFor();
+  await page.locator('#ss-shifts').getByText('AED 150.00',{exact:true}).first().waitFor();
  }finally{await browser.close();}
 });
