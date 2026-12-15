@@ -103,6 +103,8 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Staging VAT test used a temporary 5% rate (not a production setting): exclusive VAT produced AED 5.00 VAT on AED 100.00 net, grand total AED 105.00; split cash/card payments reconciled.
 - Cashier discount above configured limit rejected; sale quantity exceeding available stock rejected; payment mismatch rejected with no stock change; register cash close matched expected cash.
 - VAT was reset in staging to disabled with no configured rate after the test. Production VAT remains unconfigured until explicitly confirmed.
+- Added exact sale-item batch allocation records and manager-only full-sale void: original FIFO layers are restored, legacy units return as unaged stock, refunds are recorded against original payment methods, and the sale is marked voided. Staging tested mixed FIFO + legacy consumption and exact restoration, duplicate-void protection path, refund ledger and shift cash reconciliation after void.
+- Added manager-only reporting RPC for net sales ex VAT, GP/margin, COGS, posted purchases, current FIFO/legacy inventory valuation, daily sales, top products and recent receipts/voids. Staging report query returned expected totals and separated voided receipts from completed sales.
 - Added Settings UI for manager/admin VAT mode, inclusive/exclusive pricing, cashier discount cap and receipt footer. Added Staff & Shifts UI, admin-only role assignment by existing Auth email, manager/admin roster and shift oversight. Staff RPC staging test passed; manager roster access verified and the test account restored to cashier.
 - Added Playwright browser tests for POS Billing and Settings in addition to GRN, Stock Out, Suppliers and Product Register.
 - Added Purchase History invoice/line view and Reports & GP dashboard: completed sales, net revenue ex VAT, COGS from sale cost snapshots, gross profit/margin, posted purchases, FIFO/legacy inventory valuation and low-stock alerts. Both are manager/admin only. Supplier payment allocation/outstanding balances are not represented as complete.
@@ -111,7 +113,7 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Full concurrency/race test with parallel sessions.
 - Full RLS tests using real browser sessions for admin, manager, cashier and customer.
 - Reversal/correction flow and draft GRN cancellation.
-- POS sale reversal/refund/return workflow and related FIFO batch restoration.
+- Partial line-level returns and partial refunds (full-sale void is now implemented).
 - Concurrency/race tests for simultaneous POS sales, stock-out, and receipt posting.
 - Browser end-to-end Playwright test passed on GitHub Actions run 49538102869: invoice draft, product lookup, GRN creation, verification, posting, plus mobile/tablet/desktop layout checks (4 tests passed). The browser test uses a mocked Supabase client; actual RPC/database behavior is covered by the separate staging SQL tests.
 - This harness is not a full clone of production; production-specific triggers and all surrounding migrations still require a disposable full-schema staging clone or a reviewed migration replay.
