@@ -4,7 +4,8 @@ begin;
 
 alter table public.pos_sales
   add column if not exists register_session_id uuid references public.pos_register_sessions(id) on delete restrict,
-  add column if not exists request_fingerprint text;
+  add column if not exists request_fingerprint text,
+  add column if not exists change_given numeric(12,2) not null default 0 check (change_given>=0);
 
 alter table public.pos_sale_items
   add column if not exists vat_rate_snapshot numeric(5,2) not null default 0
