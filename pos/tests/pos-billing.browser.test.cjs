@@ -25,8 +25,8 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   await page.locator('#pb-opening-cash').fill('100');
   await page.locator('#pb-open-shift').click();
   await page.locator('#pb-search').fill('12345');
-  await page.locator('#pb-find').click();
-  await page.getByText('Test POS Item',{exact:true}).waitFor();
+  await page.locator('#pb-search').press('Enter');
+  await page.getByText('Test POS Item × 1',{exact:true}).waitFor();
   await page.locator('#pb-cash').fill('12');
   await page.locator('#pb-checkout').click();
   await page.getByText('RECEIPT #44',{exact:true}).waitFor();
