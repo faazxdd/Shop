@@ -48,7 +48,7 @@ The isolated free-tier `FZ POS Staging` project (ref `tvxowtexxhhlzvbgvoau`) has
 - Supplier master import, payment record/reversal and outstanding-balance calculation.
 - Manager-only reports, cashier-safe product search and denial of cashier access to stock-out, supplier balances and GP reports.
 
-This is not a full production-schema replay or a real-auth browser certification. The staging harness is schema-compatible but not a byte-for-byte production clone. Concurrency/race testing, full role sessions against real staging Auth, backup/restore rehearsal and a full security review remain release gates.
+All 12 draft SQL files were replayed successfully, in the documented order, against the isolated staging harness. This validates that the draft set is internally compatible and repeatable there; the harness is still not a byte-for-byte production schema clone. Concurrency/race testing, full role sessions against real staging Auth, backup/restore rehearsal and a full security review remain release gates.
 
 ## Frontend status
 The feature branch includes the authenticated POS dashboard, billing, purchase/GRN, supplier master/payment ledger, product register, stock-out, aging, movement history, purchase history, reports/GP, staff/shifts and settings pages. Browser regression tests are run through GitHub Actions. The pages must not be described as live production until the matching reviewed SQL is installed and tested in the correct environment.
