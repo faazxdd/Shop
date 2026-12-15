@@ -15,7 +15,7 @@ async function boot(){
  try{var sr=await sb.auth.getSession(),session=sr.data.session;if(!session){login();return;}
   var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
   var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
-  if(!(p&&p.role==='admin')&&!(s&&s.active&&s.staff_role==='manager')){await sb.auth.signOut();login('Manager or Admin access is required.');return;}
+  if(!(p&&p.role==='admin')){await sb.auth.signOut();login('Only the Admin account can manage staff and shifts.');return;}
   state.role=p&&p.role==='admin'?'Admin':'Manager';await load();
  }catch(e){view.innerHTML='<section class="ss-panel"><h2>Staff &amp; Shifts unavailable</h2><p class="ss-muted">'+esc(e.message)+'</p></section>';}
 }
