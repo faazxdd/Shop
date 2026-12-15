@@ -1,6 +1,6 @@
 # GRN + Purchase Invoice Staging Test Plan — FZ POS
 
-Status: **Partially executed in isolated staging**. See the execution record below; remaining tests are explicitly listed. Production has not been modified. Apply the three draft SQL files to a disposable/staging database only, in this order: foundation migration, invoice/GRN schema, GRN RPCs.
+Status: **Draft SQL replay and core staging scenarios executed**. Remaining release gates are explicitly listed below. Production has not been modified. Apply all 12 draft SQL files only to a disposable/staging database, in the order documented in `pos/DATABASE_DESIGN.md`.
 
 ## Test setup
 - Create users: admin, active POS manager, cashier, ordinary customer.
@@ -40,7 +40,7 @@ Status: **Partially executed in isolated staging**. See the execution record bel
 - Invoice discounts, credit notes, freight and invoice-level rounding are not modelled yet; current invoice total must equal sum of line subtotal plus line VAT.
 - The current workflow allows one open GRN per invoice at a time, but supports sequential partial deliveries.
 - Draft/verified GRN cancellation is handled by `pos_cancel_grn`; it requires a reason, preserves lines and audit history, and never changes stock. Posted GRNs remain immutable. Staging tests passed for successful cancellation, unchanged quantity/reservations, one audit event, missing-reason rejection, posted-GRN rejection, cashier denial and anon execute denial.
-- Purchase returns/reversals, supplier payments, FIFO consumption on sales, and frontend wiring remain separate phases.
+- Posted-GRN reversal is supported only when the receipt is the invoice's only posted GRN and all units remain unused in their original FIFO batches. Full-sale POS void/refund is supported; partial line returns remain deferred. Supplier-level payments/reversals and outstanding balances are implemented. FIFO batch consumption on POS sale is implemented.
 - Legacy stock without receipt layers must display as Legacy / Unaged.
 
 ## Follow-up implementation
@@ -112,14 +112,13 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Added Playwright browser tests for POS Billing and Settings in addition to GRN, Stock Out, Suppliers and Product Register.
 - Added Purchase History invoice/line view and Reports & GP dashboard: completed sales, net revenue ex VAT, COGS from sale cost snapshots, gross profit/margin, posted purchases, FIFO/legacy inventory valuation and low-stock alerts. Both are manager/admin only. Supplier payment allocation/outstanding balances are not represented as complete.
 
-### Not yet certified
-- Full concurrency/race test with parallel sessions.
-- Full RLS tests using real browser sessions for admin, manager, cashier and customer.
-- Reversal/correction flow and draft GRN cancellation.
-- Partial line-level returns and partial refunds (full-sale void is now implemented).
-- Additional concurrency/race tests for simultaneous GRN posting and POS sale vs stock-out remain pending; simultaneous POS sales for the final unit passed.
-- Browser end-to-end Playwright test passed on GitHub Actions run 49538102869: invoice draft, product lookup, GRN creation, verification, posting, plus mobile/tablet/desktop layout checks (4 tests passed). The browser test uses a mocked Supabase client; actual RPC/database behavior is covered by the separate staging SQL tests.
-- This harness is not a full clone of production; production-specific triggers and all surrounding migrations still require a disposable full-schema staging clone or a reviewed migration replay.
+### Not yet certified / remaining release gates
+- Additional concurrency/race tests for simultaneous GRN posting and POS sale vs stock-out. Simultaneous POS sales competing for the final unit passed in staging; exactly one transaction succeeded.
+- Full RLS tests using real browser sessions for admin, manager, cashier and ordinary customer. Current Playwright UI tests use a mocked Supabase client; they are not real-auth integration tests.
+- Production-compatible full-schema clone, backup/restore rehearsal and full security review. The 12 draft SQL files have been replayed successfully in order on the isolated schema-compatible staging harness, but this is not a byte-for-byte clone of production.
+- Partial line-level returns, partial refunds, supplier credit notes and invoice-level supplier payment allocation remain deferred. Full-sale void/refund, supplier-level payment ledger and outstanding balance are implemented.
+- Offline billing and branch transfers remain deferred by the online-first, single-shop scope.
+- The expanded GitHub Actions browser suite for the latest branch revision is still awaiting a completed green run; the earlier successful run 49538102869 covered the initial GRN flow and responsive layouts only.
 
 
 ## Cancellation and reversal tests (staging only)
@@ -130,3 +129,12 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Attempt reversal after any receipt unit has been consumed by a sale or stock-out; assert the entire transaction rolls back and no partial stock/batch/invoice changes occur.
 - Attempt reversal when another GRN for the same invoice remains posted; assert reversal is rejected.
 - Attempt a second reversal; assert the non-posted status prevents duplicate stock reduction.
+
+
+## Additional completion record — staging replay and accounting
+- Replayed all 12 draft SQL files in the documented order against the isolated FZ POS Staging project. Every script completed successfully on the existing schema-compatible harness.
+- Added GRN-to-FIFO-batch provenance. Posted-GRN reversal now refuses if any unit has been consumed/adjusted or if another GRN for the same invoice remains posted. Staging posted one test GRN and reversed it successfully; product stock, batch remaining quantity, invoice received quantity, movement and audit event were updated atomically.
+- Staging cancelled a second draft GRN with a reason; status changed to cancelled and stock stayed unchanged.
+- Added supplier payment/reversal entries with append-only trigger. Staging recorded and reversed supplier payments; net payments returned to zero and outstanding balance returned to posted purchases plus opening balance.
+- Added UAE-local date boundaries for reports and movement filters. Reports include recent receipts/voids, low-stock count, 90+ day FIFO units and legacy/unaged units.
+- Production verification remained read-only: POS barcode/enablement columns and POS purchase/sales/payment tables are still absent from production.
