@@ -13,7 +13,7 @@ async function boot(){
   var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
   var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
   var admin=p&&p.role==='admin',cashier=s&&s.active&&s.staff_role==='cashier';
-  if(admin){location.replace('./');return;}
+  if(admin){await sb.auth.signOut();login('You were signed in to FZ Inventory Admin. Sign in here with your Cashier Staff ID and password to open FZ Cashier POS.');return;}
   if(!cashier){await sb.auth.signOut();login('Only an active Cashier account can use Billing POS.');return;}
   state.role='Cashier';
   state.settings=await call('pos_get_settings',{});
