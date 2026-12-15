@@ -207,6 +207,15 @@ using (
   exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
 );
 
+-- Managers may inspect the append-only inventory ledger for operational reconciliation.
+drop policy if exists inventory_movements_pos_manager_read on public.inventory_movements;
+create policy inventory_movements_pos_manager_read on public.inventory_movements
+for select to authenticated
+using (
+  (select public.is_admin())
+  or exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
+);
+
 -- Explicitly no INSERT/UPDATE/DELETE policies for client roles on financial/inventory tables.
 -- RPCs for GRN posting, stock out, POS sale, returns, and shift close are a separate reviewed phase.
 
