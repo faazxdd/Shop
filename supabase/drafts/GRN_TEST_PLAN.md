@@ -118,3 +118,13 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Concurrency/race tests for simultaneous POS sales, stock-out, and receipt posting.
 - Browser end-to-end Playwright test passed on GitHub Actions run 49538102869: invoice draft, product lookup, GRN creation, verification, posting, plus mobile/tablet/desktop layout checks (4 tests passed). The browser test uses a mocked Supabase client; actual RPC/database behavior is covered by the separate staging SQL tests.
 - This harness is not a full clone of production; production-specific triggers and all surrounding migrations still require a disposable full-schema staging clone or a reviewed migration replay.
+
+
+## Cancellation and reversal tests (staging only)
+- Cancel a draft GRN with a required reason; assert status becomes cancelled, an audit event is appended and product quantity/reserved quantity are unchanged.
+- Cancel a verified-but-unposted GRN; assert no stock changes and the audit event records the reason.
+- Attempt to cancel a posted GRN; assert it is rejected.
+- Reverse a posted GRN with all received units still in its original linked FIFO batch and no other posted GRN for that invoice; assert batch remaining quantity and product quantity decrease atomically, reserved quantity is unchanged, invoice receipt totals are rolled back, GRN status becomes reversed and a reversal movement/event is appended.
+- Attempt reversal after any receipt unit has been consumed by a sale or stock-out; assert the entire transaction rolls back and no partial stock/batch/invoice changes occur.
+- Attempt reversal when another GRN for the same invoice remains posted; assert reversal is rejected.
+- Attempt a second reversal; assert the non-posted status prevents duplicate stock reduction.
