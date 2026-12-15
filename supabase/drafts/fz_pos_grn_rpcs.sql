@@ -1,11 +1,9 @@
--- FZ POS GRN workflow RPCs — REVIEW DRAFT ONLY.
--- Do not apply to production until the base foundation migration is reviewed,
--- tested on a disposable/staging database, and explicitly approved.
+-- FZ POS Purchase Invoice + multi-GRN RPCs
+-- REVIEW DRAFT ONLY. Never apply to production without explicit approval.
+-- Requires foundation migration + fz_pos_invoice_grn_schema.sql in staging.
 
 begin;
 
--- Authorization is based on the protected profiles.role and the dedicated POS staff table.
--- Customer/user_metadata values are never used for authorization.
 create or replace function private.pos_can_manage()
 returns boolean
 language sql
@@ -15,22 +13,173 @@ set search_path = ''
 as $$
   select coalesce((select public.is_admin()), false)
       or exists (
-        select 1
-        from public.pos_staff s
-        where s.user_id = (select auth.uid())
-          and s.active
-          and s.staff_role = 'manager'
+        select 1 from public.pos_staff s
+        where s.user_id=(select auth.uid())
+          and s.active and s.staff_role='manager'
       );
 $$;
-
 revoke all on function private.pos_can_manage() from public, anon, authenticated;
 
--- Record actual quantities received against an existing invoice.
--- This operation does not alter product stock.
-create or replace function public.pos_record_grn_receipt(
+-- Create a new invoice (p_invoice_id NULL) or edit an existing draft.
+-- Line amounts and invoice totals are calculated on the server, not trusted from the browser.
+create or replace function public.pos_save_purchase_invoice(
   p_invoice_id uuid,
-  p_receipts jsonb,
-  p_received_date date default current_date
+  p_supplier_id uuid,
+  p_invoice_number text,
+  p_invoice_date date,
+  p_received_date date,
+  p_lines jsonb,
+  p_invoice_total numeric
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_invoice_id uuid;
+  v_existing public.purchase_invoices%rowtype;
+  v_line jsonb;
+  v_product public.products%rowtype;
+  v_qty integer;
+  v_cost numeric(12,2);
+  v_vat numeric(5,2);
+  v_subtotal numeric(12,2) := 0;
+  v_vat_total numeric(12,2) := 0;
+  v_total numeric(12,2) := 0;
+  v_count integer := 0;
+  v_number text;
+begin
+  if (select auth.uid()) is null or not private.pos_can_manage() then
+    raise exception 'Manager permission required' using errcode='42501';
+  end if;
+  v_number := nullif(btrim(p_invoice_number),'');
+  if p_supplier_id is null or v_number is null or length(v_number)>100
+     or p_invoice_date is null or p_lines is null
+     or jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0
+     or p_invoice_total is null or p_invoice_total<0 then
+    raise exception 'Supplier, invoice number/date, lines and valid total are required';
+  end if;
+
+  if exists (
+    select 1 from public.purchase_invoices i
+    where i.supplier_id=p_supplier_id
+      and lower(regexp_replace(btrim(i.invoice_number),'[[:space:]]+','','g')) =
+          lower(regexp_replace(v_number,'[[:space:]]+','','g'))
+      and i.id is distinct from p_invoice_id
+      and i.status <> 'cancelled'
+  ) then
+    raise exception 'Duplicate supplier invoice number';
+  end if;
+
+  if p_invoice_id is not null then
+    select * into v_existing
+    from public.purchase_invoices
+    where id=p_invoice_id
+    for update;
+    if not found then raise exception 'Purchase invoice not found'; end if;
+    if v_existing.status not in ('draft') then
+      raise exception 'Only draft invoices can be edited';
+    end if;
+    v_invoice_id := p_invoice_id;
+  else
+    insert into public.purchase_invoices
+      (supplier_id,invoice_number,invoice_date,received_date,subtotal,vat_total,invoice_total,
+       status,verification_status,created_by)
+    values
+      (p_supplier_id,v_number,p_invoice_date,p_received_date,0,0,0,'draft','pending',(select auth.uid()))
+    returning id into v_invoice_id;
+  end if;
+
+  -- Validate all product lines before replacing any existing draft lines.
+  for v_line in select value from jsonb_array_elements(p_lines)
+  loop
+    if jsonb_typeof(v_line)<>'object'
+       or nullif(v_line->>'product_id','') is null
+       or nullif(v_line->>'quantity_ordered','') is null
+       or nullif(v_line->>'unit_cost','') is null then
+      raise exception 'Each invoice line requires product_id, quantity_ordered and unit_cost';
+    end if;
+    v_qty := (v_line->>'quantity_ordered')::integer;
+    v_cost := (v_line->>'unit_cost')::numeric(12,2);
+    v_vat := coalesce(nullif(v_line->>'vat_rate','')::numeric,0);
+    if v_qty<=0 or v_qty>1000000 or v_cost<0 or v_vat<0 or v_vat>100 then
+      raise exception 'Invalid invoice line quantity, cost or VAT rate';
+    end if;
+    select * into v_product from public.products where id=(v_line->>'product_id')::uuid;
+    if not found then raise exception 'Product not found'; end if;
+    if v_product.fulfillment_type<>'own_stock' then
+      raise exception 'Dropshipping items cannot be added to a physical stock purchase invoice';
+    end if;
+    v_subtotal := v_subtotal + round(v_qty*v_cost,2);
+    v_vat_total := v_vat_total + round(v_qty*v_cost*v_vat/100,2);
+    v_count := v_count + 1;
+  end loop;
+
+  v_subtotal := round(v_subtotal,2);
+  v_vat_total := round(v_vat_total,2);
+  v_total := round(v_subtotal+v_vat_total,2);
+  if abs(v_total-round(p_invoice_total,2))>0.01 then
+    raise exception 'Invoice total does not match calculated lines. Calculated %, supplied %',v_total,p_invoice_total;
+  end if;
+
+  if p_invoice_id is not null then
+    delete from public.purchase_invoice_lines where invoice_id=v_invoice_id;
+  end if;
+
+  for v_line in select value from jsonb_array_elements(p_lines)
+  loop
+    v_qty := (v_line->>'quantity_ordered')::integer;
+    v_cost := (v_line->>'unit_cost')::numeric(12,2);
+    v_vat := coalesce(nullif(v_line->>'vat_rate','')::numeric,0);
+    select * into v_product from public.products where id=(v_line->>'product_id')::uuid;
+    insert into public.purchase_invoice_lines
+      (invoice_id,product_id,barcode_snapshot,product_name_snapshot,quantity_ordered,
+       quantity_received,unit_cost,vat_rate,line_subtotal,line_vat)
+    values
+      (v_invoice_id,v_product.id,v_product.barcode,v_product.name,v_qty,0,v_cost,v_vat,
+       round(v_qty*v_cost,2),round(v_qty*v_cost*v_vat/100,2));
+  end loop;
+
+  update public.purchase_invoices
+     set supplier_id=p_supplier_id,
+         invoice_number=v_number,
+         invoice_date=p_invoice_date,
+         received_date=p_received_date,
+         subtotal=v_subtotal,
+         vat_total=v_vat_total,
+         invoice_total=v_total,
+         status='draft',
+         verification_status='pending',
+         verification_notes=null,
+         verified_by=null,
+         verified_at=null,
+         updated_at=now()
+   where id=v_invoice_id;
+
+  insert into public.purchase_invoice_events
+    (purchase_invoice_id,event_type,event_data,actor_id)
+  values
+    (v_invoice_id,case when p_invoice_id is null then 'created' else 'edited' end,
+     jsonb_build_object('line_count',v_count,'subtotal',v_subtotal,'vat_total',v_vat_total,'invoice_total',v_total),
+     (select auth.uid()));
+
+  return jsonb_build_object('invoice_id',v_invoice_id,'line_count',v_count,
+    'subtotal',v_subtotal,'vat_total',v_vat_total,'invoice_total',v_total,'stock_changed',false);
+end;
+$$;
+
+-- One open GRN per invoice at a time. This supports multiple sequential partial deliveries.
+create unique index if not exists purchase_grns_one_open_per_invoice
+on public.purchase_grns(purchase_invoice_id)
+where status in ('draft','verified');
+
+create or replace function public.pos_create_grn(
+  p_invoice_id uuid,
+  p_received_date date,
+  p_is_final_delivery boolean,
+  p_supplier_delivery_reference text,
+  p_lines jsonb
 )
 returns jsonb
 language plpgsql
@@ -39,79 +188,90 @@ set search_path = ''
 as $$
 declare
   v_invoice public.purchase_invoices%rowtype;
-  v_item jsonb;
-  v_line_id uuid;
+  v_grn_id uuid;
+  v_line jsonb;
+  v_invoice_line public.purchase_invoice_lines%rowtype;
   v_qty integer;
+  v_cost numeric(12,2);
+  v_vat numeric(5,2);
+  v_outstanding bigint;
   v_count integer := 0;
 begin
   if (select auth.uid()) is null or not private.pos_can_manage() then
-    raise exception 'Manager permission required' using errcode = '42501';
+    raise exception 'Manager permission required' using errcode='42501';
   end if;
-  if p_invoice_id is null or jsonb_typeof(p_receipts) <> 'array'
-     or jsonb_array_length(p_receipts) = 0 then
-    raise exception 'Invoice and non-empty receipt list are required';
+  if p_invoice_id is null or p_lines is null or jsonb_typeof(p_lines)<>'array'
+     or jsonb_array_length(p_lines)=0 then
+    raise exception 'Invoice and at least one received line are required';
   end if;
-
-  if (
-    select count(*) <> count(distinct (x.value->>'line_id'))
-    from jsonb_array_elements(p_receipts) as x(value)
-  ) then
-    raise exception 'Duplicate invoice line in receipt payload';
+  if (select count(*)<>count(distinct x.value->>'invoice_line_id')
+      from jsonb_array_elements(p_lines) x(value)) then
+    raise exception 'Duplicate invoice line in GRN payload';
   end if;
 
-  select * into v_invoice
-  from public.purchase_invoices
-  where id = p_invoice_id
-  for update;
-
+  select * into v_invoice from public.purchase_invoices where id=p_invoice_id for update;
   if not found then raise exception 'Purchase invoice not found'; end if;
   if v_invoice.status not in ('draft','received') then
-    raise exception 'Only draft/receiving invoices can be updated';
+    raise exception 'Invoice is closed or cancelled';
+  end if;
+  if exists(select 1 from public.purchase_grns where purchase_invoice_id=p_invoice_id and status in ('draft','verified')) then
+    raise exception 'Finish or cancel the existing open GRN first';
   end if;
 
-  for v_item in select value from jsonb_array_elements(p_receipts)
+  insert into public.purchase_grns
+    (purchase_invoice_id,received_date,is_final_delivery,supplier_delivery_reference,created_by)
+  values
+    (p_invoice_id,coalesce(p_received_date,current_date),coalesce(p_is_final_delivery,false),
+     nullif(left(btrim(coalesce(p_supplier_delivery_reference,'')),150),''),(select auth.uid()))
+  returning id into v_grn_id;
+
+  for v_line in select value from jsonb_array_elements(p_lines)
   loop
-    if jsonb_typeof(v_item) <> 'object'
-       or not (v_item ? 'line_id')
-       or not (v_item ? 'quantity_received') then
-      raise exception 'Each receipt must include line_id and quantity_received';
+    if nullif(v_line->>'invoice_line_id','') is null or nullif(v_line->>'quantity_received','') is null then
+      raise exception 'Each GRN line requires invoice_line_id and quantity_received';
+    end if;
+    v_qty := (v_line->>'quantity_received')::integer;
+    if v_qty<=0 or v_qty>1000000 then raise exception 'Invalid received quantity'; end if;
+
+    select * into v_invoice_line
+    from public.purchase_invoice_lines
+    where id=(v_line->>'invoice_line_id')::uuid and invoice_id=p_invoice_id;
+    if not found then raise exception 'Invoice line does not belong to this invoice'; end if;
+
+    select v_invoice_line.quantity_ordered -
+      coalesce(sum(gl.quantity_received),0)
+      into v_outstanding
+    from public.purchase_grn_lines gl
+    join public.purchase_grns g on g.id=gl.grn_id
+    where gl.purchase_invoice_line_id=v_invoice_line.id
+      and g.status in ('draft','verified','posted');
+
+    if v_qty>v_outstanding then
+      raise exception 'Received quantity exceeds outstanding quantity for invoice line %',v_invoice_line.id;
     end if;
 
-    v_line_id := (v_item->>'line_id')::uuid;
-    v_qty := (v_item->>'quantity_received')::integer;
-    if v_qty < 0 or v_qty > 1000000 then
-      raise exception 'Invalid received quantity';
-    end if;
+    v_cost := coalesce(nullif(v_line->>'unit_cost_received','')::numeric(12,2),v_invoice_line.unit_cost);
+    v_vat := coalesce(nullif(v_line->>'vat_rate_received','')::numeric,v_invoice_line.vat_rate);
+    if v_cost<0 or v_vat<0 or v_vat>100 then raise exception 'Invalid received cost or VAT'; end if;
 
-    update public.purchase_invoice_lines
-       set quantity_received = v_qty
-     where id = v_line_id
-       and invoice_id = p_invoice_id
-       and v_qty <= quantity_ordered;
-
-    if not found then
-      raise exception 'Invalid invoice line or received quantity exceeds ordered quantity';
-    end if;
-    v_count := v_count + 1;
+    insert into public.purchase_grn_lines
+      (grn_id,purchase_invoice_line_id,product_id,quantity_received,unit_cost_received,vat_rate_received)
+    values
+      (v_grn_id,v_invoice_line.id,v_invoice_line.product_id,v_qty,v_cost,v_vat);
+    v_count := v_count+1;
   end loop;
 
-  update public.purchase_invoices
-     set status = 'received',
-         received_date = coalesce(p_received_date, current_date),
-         verification_status = 'pending',
-         verification_notes = null,
-         verified_by = null,
-         verified_at = null
-   where id = p_invoice_id;
+  insert into public.purchase_invoice_events(purchase_invoice_id,event_type,event_data,actor_id)
+  values (p_invoice_id,'grn_created',jsonb_build_object('grn_id',v_grn_id,'line_count',v_count), (select auth.uid()));
 
-  return jsonb_build_object('invoice_id',p_invoice_id,'lines_updated',v_count,'stock_changed',false);
+  return jsonb_build_object('grn_id',v_grn_id,'line_count',v_count,'stock_changed',false);
 end;
 $$;
 
--- Manager verification compares actual received value to supplier invoice total.
--- Variances require explicit manager approval and a written reason.
-create or replace function public.pos_verify_purchase_invoice(
-  p_invoice_id uuid,
+-- Verify one receipt. A partial delivery is valid when marked non-final.
+-- Cost/VAT mismatch or an incomplete final delivery requires manager approval + reason.
+create or replace function public.pos_verify_grn(
+  p_grn_id uuid,
   p_manager_approval boolean default false,
   p_reason text default null
 )
@@ -121,205 +281,204 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_grn public.purchase_grns%rowtype;
   v_invoice public.purchase_invoices%rowtype;
-  v_received_value numeric(12,2);
-  v_variance numeric(12,2);
-  v_ordered_qty bigint;
-  v_received_qty bigint;
-  v_notes text;
-  v_status text;
+  v_qty_expected bigint := 0;
+  v_qty_received bigint := 0;
+  v_cost_variance boolean := false;
+  v_reason text;
+  v_result text;
 begin
   if (select auth.uid()) is null or not private.pos_can_manage() then
-    raise exception 'Manager permission required' using errcode = '42501';
+    raise exception 'Manager permission required' using errcode='42501';
   end if;
 
-  select * into v_invoice
-  from public.purchase_invoices
-  where id = p_invoice_id
-  for update;
+  select * into v_grn from public.purchase_grns where id=p_grn_id for update;
+  if not found then raise exception 'GRN not found'; end if;
+  if v_grn.status<>'draft' then raise exception 'Only draft GRNs can be verified'; end if;
 
-  if not found then raise exception 'Purchase invoice not found'; end if;
-  if v_invoice.status not in ('received','verified') then
-    raise exception 'Record received quantities before verification';
+  select * into v_invoice from public.purchase_invoices
+  where id=v_grn.purchase_invoice_id for update;
+  if not found then raise exception 'Invoice not found'; end if;
+
+  select coalesce(sum(gl.quantity_received),0),
+         coalesce(sum(il.quantity_ordered),0),
+         coalesce(bool_or(gl.unit_cost_received<>il.unit_cost or gl.vat_rate_received<>il.vat_rate),false)
+    into v_qty_received,v_qty_expected,v_cost_variance
+  from public.purchase_grn_lines gl
+  join public.purchase_invoice_lines il on il.id=gl.purchase_invoice_line_id
+  where gl.grn_id=p_grn_id;
+
+  if v_qty_received=0 then raise exception 'GRN has no received quantities'; end if;
+
+  if v_grn.is_final_delivery then
+    select coalesce(sum(il.quantity_ordered),0)
+      into v_qty_expected
+    from public.purchase_invoice_lines il
+    where il.invoice_id=v_invoice.id;
+
+    select coalesce(sum(gl.quantity_received),0)
+      into v_qty_received
+    from public.purchase_grn_lines gl
+    join public.purchase_grns g on g.id=gl.grn_id
+    where g.purchase_invoice_id=v_invoice.id
+      and g.status in ('posted','verified','draft');
   end if;
-  if exists (
-    select 1 from public.purchase_invoice_lines
-    where invoice_id = p_invoice_id and quantity_received > quantity_ordered
-  ) then raise exception 'Received quantity exceeds ordered quantity'; end if;
 
-  select
-    coalesce(sum(quantity_ordered),0),
-    coalesce(sum(quantity_received),0),
-    coalesce(sum(quantity_received * unit_cost * (1 + vat_rate/100)),0)
-  into v_ordered_qty,v_received_qty,v_received_value
-  from public.purchase_invoice_lines
-  where invoice_id = p_invoice_id;
-
-  if v_received_qty = 0 then raise exception 'No goods have been received'; end if;
-
-  v_variance := round(v_invoice.invoice_total - v_received_value,2);
-  v_notes := nullif(left(btrim(coalesce(p_reason,'')),1000),'');
-  if abs(v_variance) > 0.01 or v_received_qty <> v_ordered_qty then
-    if not p_manager_approval or v_notes is null then
-      update public.purchase_invoices
-         set status='received',
-             verification_status='variance',
-             verification_notes=coalesce(v_notes,'Variance requires manager approval'),
-             verified_by=(select auth.uid()),
-             verified_at=now()
-       where id=p_invoice_id;
-      return jsonb_build_object(
-        'invoice_id',p_invoice_id,
-        'verification_status','variance',
-        'invoice_total',v_invoice.invoice_total,
-        'received_value',round(v_received_value,2),
-        'value_difference',v_variance,
-        'ordered_quantity',v_ordered_qty,
-        'received_quantity',v_received_qty,
-        'stock_changed',false,
-        'approval_required',true
-      );
+  v_reason:=nullif(left(btrim(coalesce(p_reason,'')),1000),'');
+  if v_cost_variance or (v_grn.is_final_delivery and v_qty_received<>v_qty_expected) then
+    if not p_manager_approval or v_reason is null then
+      update public.purchase_grns
+         set verification_status='variance',
+             verification_notes=coalesce(v_reason,'Cost/VAT or final quantity variance requires approval'),
+             verified_by=(select auth.uid()),verified_at=now()
+       where id=p_grn_id;
+      return jsonb_build_object('grn_id',p_grn_id,'verification_status','variance',
+        'received_quantity',v_qty_received,'expected_quantity',v_qty_expected,
+        'stock_changed',false,'approval_required',true);
     end if;
-    v_status := 'approved';
+    v_result:='approved';
   else
-    v_status := 'matched';
+    v_result:='matched';
   end if;
 
-  update public.purchase_invoices
-     set status='verified',
-         verification_status=v_status,
-         verification_notes=v_notes,
-         verified_by=(select auth.uid()),
-         verified_at=now()
-   where id=p_invoice_id;
+  update public.purchase_grns
+     set status='verified',verification_status=v_result,
+         verification_notes=v_reason,verified_by=(select auth.uid()),verified_at=now(),updated_at=now()
+   where id=p_grn_id;
 
-  return jsonb_build_object(
-    'invoice_id',p_invoice_id,
-    'verification_status',v_status,
-    'invoice_total',v_invoice.invoice_total,
-    'received_value',round(v_received_value,2),
-    'value_difference',v_variance,
-    'ordered_quantity',v_ordered_qty,
-    'received_quantity',v_received_qty,
-    'stock_changed',false
-  );
+  insert into public.purchase_invoice_events(purchase_invoice_id,event_type,event_data,actor_id)
+  values (v_invoice.id,'grn_verified',
+    jsonb_build_object('grn_id',p_grn_id,'verification_status',v_result,
+      'received_quantity',v_qty_received,'expected_quantity',v_qty_expected,'reason',v_reason),
+    (select auth.uid()));
+
+  return jsonb_build_object('grn_id',p_grn_id,'verification_status',v_result,
+    'received_quantity',v_qty_received,'expected_quantity',v_qty_expected,'stock_changed',false);
 end;
 $$;
 
--- Posting is atomic: locks invoice/products, updates shared product stock,
--- creates FIFO receipt batches, and appends movement ledger entries.
-create or replace function public.pos_post_grn(p_invoice_id uuid)
+-- Atomic posting. Each posted partial receipt creates its own FIFO batch layer.
+create or replace function public.pos_post_grn(p_grn_id uuid)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  v_grn public.purchase_grns%rowtype;
   v_invoice public.purchase_invoices%rowtype;
   v_line record;
   v_product public.products%rowtype;
   v_new_qty bigint;
-  v_lines integer := 0;
-  v_products integer := 0;
-  v_total_units bigint := 0;
+  v_products integer:=0;
+  v_batches integer:=0;
+  v_units bigint:=0;
+  v_all_received boolean;
 begin
   if (select auth.uid()) is null or not private.pos_can_manage() then
-    raise exception 'Manager permission required' using errcode = '42501';
+    raise exception 'Manager permission required' using errcode='42501';
   end if;
 
-  select * into v_invoice
-  from public.purchase_invoices
-  where id=p_invoice_id
-  for update;
-
-  if not found then raise exception 'Purchase invoice not found'; end if;
-  if v_invoice.status='posted' then
-    raise exception 'GRN already posted; duplicate posting blocked';
-  end if;
-  if v_invoice.status <> 'verified'
-     or v_invoice.verification_status not in ('matched','approved') then
-    raise exception 'Invoice must be verified and approved before posting';
+  select * into v_grn from public.purchase_grns where id=p_grn_id for update;
+  if not found then raise exception 'GRN not found'; end if;
+  if v_grn.status='posted' then raise exception 'GRN already posted'; end if;
+  if v_grn.status<>'verified' or v_grn.verification_status not in ('matched','approved') then
+    raise exception 'GRN must be verified before posting';
   end if;
 
-  if not exists (
-    select 1 from public.purchase_invoice_lines
-    where invoice_id=p_invoice_id and quantity_received>0
-  ) then raise exception 'No received stock to post'; end if;
+  select * into v_invoice from public.purchase_invoices
+  where id=v_grn.purchase_invoice_id for update;
+  if not found then raise exception 'Invoice not found'; end if;
+  if v_invoice.status='posted' then raise exception 'Purchase invoice is already closed'; end if;
 
-  -- Lock every affected product in stable UUID order to reduce deadlock risk.
+  -- Lock products in stable order, then update shared FZ Cart stock and ledger.
   for v_line in
-    select product_id, sum(quantity_received)::bigint as qty
-    from public.purchase_invoice_lines
-    where invoice_id=p_invoice_id and quantity_received>0
-    group by product_id
-    order by product_id
+    select gl.product_id,sum(gl.quantity_received)::bigint as qty
+    from public.purchase_grn_lines gl
+    where gl.grn_id=p_grn_id
+    group by gl.product_id order by gl.product_id
   loop
-    select * into v_product
-    from public.products
-    where id=v_line.product_id
-    for update;
-    if not found then raise exception 'Product missing from invoice'; end if;
-    if v_product.fulfillment_type <> 'own_stock' then
-      raise exception 'Dropshipping products cannot receive physical shop stock through this GRN';
+    select * into v_product from public.products where id=v_line.product_id for update;
+    if not found then raise exception 'Product not found'; end if;
+    if v_product.fulfillment_type<>'own_stock' then
+      raise exception 'Dropshipping product cannot receive physical inventory';
     end if;
-    v_new_qty := v_product.quantity::bigint + v_line.qty;
-    if v_new_qty > 1000000000 then raise exception 'Stock quantity limit exceeded'; end if;
+    v_new_qty:=v_product.quantity::bigint+v_line.qty;
+    if v_new_qty>1000000000 then raise exception 'Stock quantity limit exceeded'; end if;
 
     perform pg_catalog.set_config('app.inventory_op','on',true);
-    update public.products
-       set quantity=v_new_qty::integer
-     where id=v_line.product_id;
+    update public.products set quantity=v_new_qty::integer where id=v_product.id;
 
     insert into public.inventory_movements
       (product_id,movement_type,quantity_change,reserved_change,quantity_after,reserved_after,reason,created_by)
     values
-      (v_line.product_id,'purchase',v_line.qty::integer,0,v_new_qty::integer,
-       v_product.reserved_quantity,
-       left('GRN '||v_invoice.invoice_number,300),
-       (select auth.uid()));
+      (v_product.id,'purchase',v_line.qty::integer,0,v_new_qty::integer,v_product.reserved_quantity,
+       left('GRN '||v_grn.grn_number||' / Invoice '||v_invoice.invoice_number,300),(select auth.uid()));
 
-    v_products := v_products + 1;
-    v_total_units := v_total_units + v_line.qty;
+    v_products:=v_products+1;
+    v_units:=v_units+v_line.qty;
   end loop;
 
-  -- Keep one receipt batch per invoice line so batch costs and ageing remain traceable.
   for v_line in
-    select * from public.purchase_invoice_lines
-    where invoice_id=p_invoice_id and quantity_received>0
-    order by product_id,id
+    select gl.*,il.unit_cost as invoice_unit_cost
+    from public.purchase_grn_lines gl
+    join public.purchase_invoice_lines il on il.id=gl.purchase_invoice_line_id
+    where gl.grn_id=p_grn_id
+    order by gl.product_id,gl.id
   loop
     insert into public.inventory_batches
-      (product_id,purchase_invoice_id,purchase_invoice_line_id,received_quantity,
-       remaining_quantity,unit_cost)
+      (product_id,purchase_invoice_id,purchase_invoice_line_id,grn_posted_at,
+       received_quantity,remaining_quantity,unit_cost)
     values
-      (v_line.product_id,p_invoice_id,v_line.id,v_line.quantity_received,
-       v_line.quantity_received,v_line.unit_cost);
-    v_lines := v_lines + 1;
+      (v_line.product_id,v_invoice.id,v_line.purchase_invoice_line_id,now(),
+       v_line.quantity_received,v_line.quantity_received,v_line.unit_cost_received);
+    update public.purchase_invoice_lines
+       set quantity_received=quantity_received+v_line.quantity_received
+     where id=v_line.purchase_invoice_line_id;
+    v_batches:=v_batches+1;
   end loop;
 
-  update public.purchase_invoices
-     set status='posted',
-         posted_by=(select auth.uid()),
-         posted_at=now()
-   where id=p_invoice_id;
+  update public.purchase_grns
+     set status='posted',posted_by=(select auth.uid()),posted_at=now(),updated_at=now()
+   where id=p_grn_id;
 
-  return jsonb_build_object(
-    'invoice_id',p_invoice_id,
-    'status','posted',
-    'products_updated',v_products,
-    'receipt_batches_created',v_lines,
-    'units_added',v_total_units,
-    'stock_changed',true
-  );
+  select not exists (
+    select 1 from public.purchase_invoice_lines il
+    where il.invoice_id=v_invoice.id and il.quantity_received<il.quantity_ordered
+  ) into v_all_received;
+
+  update public.purchase_invoices
+     set status=case when v_grn.is_final_delivery or v_all_received then 'posted' else 'received' end,
+         posted_by=case when v_grn.is_final_delivery or v_all_received then (select auth.uid()) else posted_by end,
+         posted_at=case when v_grn.is_final_delivery or v_all_received then now() else posted_at end,
+         updated_at=now()
+   where id=v_invoice.id;
+
+  insert into public.purchase_invoice_events(purchase_invoice_id,event_type,event_data,actor_id)
+  values (v_invoice.id,'grn_posted',
+    jsonb_build_object('grn_id',p_grn_id,'units_added',v_units,'batch_count',v_batches,
+      'invoice_closed',v_grn.is_final_delivery or v_all_received),
+    (select auth.uid()));
+
+  return jsonb_build_object('grn_id',p_grn_id,'status','posted',
+    'products_updated',v_products,'receipt_batches_created',v_batches,
+    'units_added',v_units,'invoice_closed',v_grn.is_final_delivery or v_all_received,
+    'stock_changed',true);
 end;
 $$;
 
--- Restrict RPC execution to signed-in users; function bodies enforce manager role.
-revoke all on function public.pos_record_grn_receipt(uuid,jsonb,date) from public, anon;
-revoke all on function public.pos_verify_purchase_invoice(uuid,boolean,text) from public, anon;
-revoke all on function public.pos_post_grn(uuid) from public, anon;
-grant execute on function public.pos_record_grn_receipt(uuid,jsonb,date) to authenticated;
-grant execute on function public.pos_verify_purchase_invoice(uuid,boolean,text) to authenticated;
+revoke all on function public.pos_save_purchase_invoice(uuid,uuid,text,date,date,jsonb,numeric) from public,anon;
+revoke all on function public.pos_create_grn(uuid,date,boolean,text,jsonb) from public,anon;
+revoke all on function public.pos_verify_grn(uuid,boolean,text) from public,anon;
+revoke all on function public.pos_post_grn(uuid) from public,anon;
+grant execute on function public.pos_save_purchase_invoice(uuid,uuid,text,date,date,jsonb,numeric) to authenticated;
+grant execute on function public.pos_create_grn(uuid,date,boolean,text,jsonb) to authenticated;
+grant execute on function public.pos_verify_grn(uuid,boolean,text) to authenticated;
 grant execute on function public.pos_post_grn(uuid) to authenticated;
+
+-- Remove superseded one-shot GRN API so clients cannot accidentally use the obsolete workflow.
+drop function if exists public.pos_record_grn_receipt(uuid,jsonb,date);
+drop function if exists public.pos_verify_purchase_invoice(uuid,boolean,text);
 
 commit;
