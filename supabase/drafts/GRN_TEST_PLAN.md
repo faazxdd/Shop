@@ -1,33 +1,44 @@
-# GRN RPC Test Plan — FZ POS
+# GRN + Purchase Invoice Staging Test Plan — FZ POS
 
-Status: **Not executed**. Production has not been modified. Run only against a disposable/staging Supabase database after applying the reviewed draft schema.
+Status: **Not executed**. Production has not been modified. Apply the three draft SQL files to a disposable/staging database only, in this order: foundation migration, invoice/GRN schema, GRN RPCs.
 
-## Preconditions
-- Apply the foundation schema and GRN RPC draft to staging only.
-- Create test users: admin, active POS manager, cashier, ordinary customer.
-- Add own-stock test products and one dropshipping test product.
-- Create a supplier and draft invoice with at least two lines.
-- Capture initial products.quantity, reserved_quantity, movement count and batch count.
+## Test setup
+- Create users: admin, active POS manager, cashier, ordinary customer.
+- Add two own-stock products and one dropshipping product.
+- Add a supplier and test invoice lines with different VAT rates.
+- Capture starting product quantities, reserved quantities, movement count and batch count.
 
-## Required cases
-1. Draft isolation — invoice and lines do not change stock, reservations, movement count or batch count.
-2. Receiving isolation — only invoice-line receipt fields change.
-3. Invalid payload — reject empty/malformed payload, duplicate/unknown line IDs, negative quantity and quantity above ordered.
-4. Role enforcement — cashier/customer/anonymous cannot record, verify or post; active manager/admin can.
-5. Exact match — verification becomes matched; no stock change.
-6. Variance gate — quantity/value mismatch becomes variance; posting blocked until manager supplies approval reason.
-7. Approval audit — verifier, timestamp and reason are retained.
-8. Atomic posting — received quantity only is added, one batch per received line is created, purchase movements appended, invoice marked posted.
-9. Reserved-stock protection — reservations unchanged; GRN never reduces stock.
-10. Duplicate posting — second post fails without duplicate batches, movements or stock.
-11. Dropshipping protection — dropship product invoice rejected without partial changes.
-12. Concurrency — two managers post same invoice; exactly one succeeds.
-13. Rollback — forced error rolls back invoice, product quantities, movements and batches.
-14. Historical date — invoice date remains supplier document date; ageing starts at GRN posting time.
-15. Append-only ledger — UPDATE/DELETE on inventory movements remains blocked.
+## Purchase invoice tests
+1. Create invoice: server calculates line subtotal, VAT and total; browser-supplied total mismatch is rejected.
+2. Edit draft invoice: line changes persist; stock, movements and batches remain unchanged.
+3. Block edit after any GRN exists, and block edit after invoice leaves draft.
+4. Reject unknown product, dropshipping product, invalid quantity/cost/VAT and malformed/empty line arrays.
+5. Reject duplicate supplier invoice numbers even when case or whitespace differs.
+6. Cashier, customer and anonymous users cannot create/edit invoices.
 
-## Known limitations before production
-- Invoice totals are compared against received value computed from line unit cost and VAT rate. Invoice-level discounts and supplier rounding need line-level representation before enabling if used in the shop.
-- This draft supports one receipt update before verification, not multiple partial deliveries across several GRNs. Model separate GRN receipt documents if partial deliveries are needed.
-- Purchase invoice create/edit RPCs, returns/reversals, supplier payment ledger and UI wiring are not implemented in this phase.
-- Existing stock has no receipt-batch provenance and must remain Legacy / Unaged.
+## GRN receipt and verification tests
+7. Create GRN draft: no stock or movement changes.
+8. Partial receipt: received quantity cannot exceed remaining ordered quantity.
+9. Reject duplicate invoice-line IDs, unknown line IDs, zero/negative quantities and invalid cost/VAT.
+10. Only one open draft/verified GRN per invoice; finish or cancel it before creating the next partial delivery.
+11. Non-final partial delivery can be verified without falsely treating unreceived units as a shortage.
+12. Cost/VAT mismatch creates variance and requires manager approval plus a reason.
+13. Final delivery with remaining quantity creates variance and requires manager approval plus a reason.
+14. Verification records verifier, timestamp and reason; no stock change.
+
+## GRN posting tests
+15. Posting adds only this GRN's received units to shared products.quantity; reserved_quantity is unchanged.
+16. Posting creates one FIFO batch per GRN line and one purchase movement per product.
+17. Posting updates cumulative purchase_invoice_lines.quantity_received.
+18. Partial GRN leaves invoice open; all quantities received or approved final delivery closes invoice.
+19. Duplicate GRN posting is rejected without duplicate stock, batches or movements.
+20. Dropship item cannot enter physical GRN; a failure on any line rolls back the entire transaction.
+21. Two managers posting the same GRN concurrently result in one successful post only.
+22. Movement ledger and invoice event audit are append-only.
+
+## Current limitations / decisions
+- Invoice discounts, credit notes, freight and invoice-level rounding are not modelled yet; current invoice total must equal sum of line subtotal plus line VAT.
+- The current workflow allows one open GRN per invoice at a time, but supports sequential partial deliveries.
+- Cancelling a draft GRN needs a dedicated audited RPC; do not delete GRN rows directly.
+- Purchase returns/reversals, supplier payments, FIFO consumption on sales, and frontend wiring remain separate phases.
+- Legacy stock without receipt layers must display as Legacy / Unaged.
