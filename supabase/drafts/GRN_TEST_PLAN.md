@@ -96,10 +96,21 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 - Empty reason rejected; posted GRN cancellation rejected; cashier invocation rejected with manager permission error; `anon` lacks EXECUTE.
 - GitHub Actions browser run 49612544338 completed successfully after the UI addition.
 
+## POS billing and shift staging verification
+- Added `fz_pos_sales_schema.sql` and `fz_pos_sales_rpcs.sql`: shop VAT configuration, register sessions, atomic POS sale, split payments, idempotency fingerprint/lock, server-side prices, cashier-safe product lookup, FIFO batch consumption and per-sale cost snapshots.
+- Staging sale passed: cashier opened a shift, sold 2 units, stock 3→1, reserved unchanged, cost snapshot AED 4.50, receipt generated, cash payment reconciled and shift closed with zero variance.
+- Idempotent retry returned the same receipt/sale with `idempotent_replay=true`; no duplicate sale/movement.
+- Staging VAT test used a temporary 5% rate (not a production setting): exclusive VAT produced AED 5.00 VAT on AED 100.00 net, grand total AED 105.00; split cash/card payments reconciled.
+- Cashier discount above configured limit rejected; sale quantity exceeding available stock rejected; payment mismatch rejected with no stock change; register cash close matched expected cash.
+- VAT was reset in staging to disabled with no configured rate after the test. Production VAT remains unconfigured until explicitly confirmed.
+- Added Settings UI for manager/admin VAT mode, inclusive/exclusive pricing, cashier discount cap and receipt footer. Added Staff & Shifts UI, admin-only role assignment by existing Auth email, manager/admin roster and shift oversight. Staff RPC staging test passed; manager roster access verified and the test account restored to cashier.
+- Added Playwright browser tests for POS Billing and Settings in addition to GRN, Stock Out, Suppliers and Product Register.
+
 ### Not yet certified
 - Full concurrency/race test with parallel sessions.
 - Full RLS tests using real browser sessions for admin, manager, cashier and customer.
 - Reversal/correction flow and draft GRN cancellation.
-- FIFO consumption during POS sale (POS sale RPC is not implemented yet).
+- POS sale reversal/refund/return workflow and related FIFO batch restoration.
+- Concurrency/race tests for simultaneous POS sales, stock-out, and receipt posting.
 - Browser end-to-end Playwright test passed on GitHub Actions run 49538102869: invoice draft, product lookup, GRN creation, verification, posting, plus mobile/tablet/desktop layout checks (4 tests passed). The browser test uses a mocked Supabase client; actual RPC/database behavior is covered by the separate staging SQL tests.
 - This harness is not a full clone of production; production-specific triggers and all surrounding migrations still require a disposable full-schema staging clone or a reviewed migration replay.
