@@ -223,7 +223,7 @@ begin
     into v_top from (select * from combined order by net_sales desc limit 20) x;
 
   with sold_days as (
-    select timezone('Asia/Dubai',s.created_at)::date day,
+    select timezone('Asia/Dubai',s.created_at)::date as day_key,
       sum(i.line_total-i.vat_amount)::numeric net_sales,
       sum(i.line_total-i.vat_amount-i.unit_cost_snapshot*i.quantity)::numeric gp
     from public.pos_sales s join public.pos_sale_items i on i.sale_id=s.id
@@ -232,7 +232,7 @@ begin
       and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
     group by timezone('Asia/Dubai',s.created_at)::date
   ), return_days as (
-    select timezone('Asia/Dubai',r.created_at)::date day,
+    select timezone('Asia/Dubai',r.created_at)::date as day_key,
       -sum(ri.refund_amount-ri.vat_refund_amount)::numeric net_sales,
       -sum(ri.refund_amount-ri.vat_refund_amount)
         +sum(case when ri.restocked then ri.unit_cost_snapshot*ri.returned_quantity else 0 end)::numeric gp
@@ -241,11 +241,11 @@ begin
       and r.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
     group by timezone('Asia/Dubai',r.created_at)::date
   ), all_days as (
-    select day,sum(net_sales) net_sales,sum(gp) gp from (
+    select day_key,sum(net_sales) net_sales,sum(gp) gp from (
       select * from sold_days union all select * from return_days
     ) x group by day
   )
-  select coalesce(jsonb_agg(jsonb_build_object('date',d.day,'net_sales',round(d.net_sales,2),'gp',round(d.gp,2)) order by d.day),'[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('date',d.day_key,'net_sales',round(d.net_sales,2),'gp',round(d.gp,2)) order by d.day_key),'[]'::jsonb)
     into v_daily from all_days d;
 
   with sale_metrics as (
