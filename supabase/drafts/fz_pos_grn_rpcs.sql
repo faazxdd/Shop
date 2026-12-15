@@ -52,6 +52,13 @@ begin
     raise exception 'Invoice and non-empty receipt list are required';
   end if;
 
+  if (
+    select count(*) <> count(distinct (x.value->>'line_id'))
+    from jsonb_array_elements(p_receipts) as x(value)
+  ) then
+    raise exception 'Duplicate invoice line in receipt payload';
+  end if;
+
   select * into v_invoice
   from public.purchase_invoices
   where id = p_invoice_id
