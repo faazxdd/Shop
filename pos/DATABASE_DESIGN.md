@@ -23,7 +23,7 @@
 10. Branch transfers are deliberately deferred; schema starts with single-shop operation.
 
 ## Migration draft status
-`20261215000000_fz_pos_foundation_draft.sql` is additive and NOT APPLIED.
+`supabase/drafts/20261215000000_fz_pos_foundation_draft.sql` is additive and NOT APPLIED. It is intentionally stored outside `supabase/migrations/` so it cannot be picked up accidentally by a normal migration push.
 It creates purchasing, batch ageing, POS sales/payment/session structures and adds product barcode/POS enablement and supplier detail fields. It intentionally does not expose client-side write policies.
 
 Additional draft files:
