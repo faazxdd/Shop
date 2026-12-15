@@ -6,6 +6,7 @@ var money=function(n){return 'AED '+Number(n||0).toFixed(2);};
 var state={role:null,data:null},view=$('#view');
 async function data(q){var r=await q;if(r.error)throw r.error;return r.data;}
 async function call(n,a){return data(sb.rpc(n,a));}
+async function call(n,a){return data(sb.rpc(n,a));}
 function message(t,k){var e=$('#rp-message');if(e){e.className='rp-msg '+(k||'');e.textContent=t;e.hidden=false;}}
 function iso(d){return d.toISOString().slice(0,10);}
 async function boot(){try{var sr=await sb.auth.getSession(),session=sr.data.session;if(!session){login();return;}
@@ -17,6 +18,7 @@ async function boot(){try{var sr=await sb.auth.getSession(),session=sr.data.sess
 function login(error){view.innerHTML='<section class="rp-panel" style="max-width:420px;margin:40px auto"><h2>Management reports access</h2><form id="rp-login"><p><input name="email" type="email" placeholder="Email" required></p><p><input name="password" type="password" placeholder="Password" required></p><button class="rp-btn">Sign in</button></form><p class="rp-muted" id="rp-login-error">'+esc(error||'')+'</p></section>';$('#rp-login').onsubmit=async function(e){e.preventDefault();var f=new FormData(e.currentTarget);try{var r=await sb.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(r.error)throw r.error;await boot();}catch(x){$('#rp-login-error').textContent=x.message;}};}
 function shell(){view.innerHTML='<div id="rp-message" class="rp-msg" hidden></div><section class="rp-panel"><div class="rp-filters"><label>From<input id="rp-from" type="date" required></label><label>To<input id="rp-to" type="date" required></label><button id="rp-load" class="rp-btn">Run report</button></div><p class="rp-muted">Maximum date range: 367 days. Financial data is manager/admin only.</p></section><div id="rp-output"><section class="rp-panel">Select a date range.</section></div>';$('#rp-load').onclick=load;}
 async function load(){try{var from=$('#rp-from').value,to=$('#rp-to').value;if(!from||!to||from>to)throw Error('Select a valid date range.');$('#rp-load').disabled=true;state.data=await call('pos_get_management_reports',{p_from:from,p_to:to});render();}catch(e){message(e.message,'error');}finally{if($('#rp-load'))$('#rp-load').disabled=false;}}
+function reportMessage(t,k){var e=$('#rp-message');if(e){e.className='rp-msg '+(k||'');e.textContent=t;e.hidden=false;}}
 function render(){var d=state.data,s=d.sales||{},i=d.inventory||{},p=d.purchases||{};
  var top=(d.top_products||[]).map(function(x){return '<tr><td>'+esc(x.product_name)+'</td><td>'+Number(x.units)+'</td><td>'+money(x.net_sales)+'</td><td>'+money(x.gp)+'</td></tr>';}).join('')||'<tr><td colspan="4">No sales in this period.</td></tr>';
  var daily=(d.daily_sales||[]).map(function(x){return '<tr><td>'+esc(x.date)+'</td><td>'+money(x.net_sales)+'</td><td>'+money(x.gp)+'</td></tr>';}).join('')||'<tr><td colspan="3">No sales in this period.</td></tr>';
