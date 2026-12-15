@@ -50,6 +50,7 @@ const mock = String.raw`
       if(name==='pos_verify_grn'){db.grns[0].status='verified';db.grns[0].verification_status='matched';return {data:{grn_id:args.p_grn_id,verification_status:'matched',stock_changed:false},error:null};}
       if(name==='pos_post_grn'){db.grns[0].status='posted';db.grns[0].verification_status='matched';db.stock+=db.grnLines.reduce((s,x)=>s+x.quantity_received,0);return {data:{grn_id:args.p_grn_id,status:'posted',units_added:db.grnLines.reduce((s,x)=>s+x.quantity_received,0),products_updated:1,stock_changed:true},error:null};}
       if(name==='pos_reverse_grn'){db.grns[0].status='reversed';db.stock-=db.grnLines.reduce((s,x)=>s+x.quantity_received,0);return {data:{grn_id:args.p_grn_id,status:'reversed',units_removed:db.grnLines.reduce((s,x)=>s+x.quantity_received,0),stock_changed:true},error:null};}
+      if(name==='pos_cancel_grn'){db.grns[0].status='cancelled';return {data:{grn_id:args.p_grn_id,status:'cancelled',stock_changed:false},error:null};}
       return {data:{},error:null};
     }
   };
@@ -104,6 +105,15 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
     assert.equal(reversed.calls.at(-1),'pos_reverse_grn');
     assert.equal(reversed.stock,5);
     assert.equal(reversed.status,'reversed');
+    await page.locator('.grn-qty').fill('1');
+    await page.locator('#grn-create').click();
+    await page.locator('#grn-cancel-reason').fill('Browser cancellation test');
+    await page.locator('#grn-cancel').click();
+    await page.locator('#grn-history').getByText(/cancelled/).waitFor();
+    const cancelled=await page.evaluate(()=>({calls:window.__mockDb.calls.map(x=>x.name),stock:window.__mockDb.stock,status:window.__mockDb.grns[0].status}));
+    assert.equal(cancelled.calls.at(-1),'pos_cancel_grn');
+    assert.equal(cancelled.stock,5);
+    assert.equal(cancelled.status,'cancelled');
     await t.test('mobile 390px layout loads without horizontal overflow',async()=>{
       await page.setViewportSize({width:390,height:844});
       const sizes=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
