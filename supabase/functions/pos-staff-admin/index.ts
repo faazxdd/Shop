@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
     const role = String(body.staff_role || "");
     const password = String(body.temporary_password || "");
     if (!name) return reply({ error: "Staff name is required" }, 400);
-    if (!["manager", "cashier"].includes(role)) return reply({ error: "Choose Manager or Cashier" }, 400);
+    if (role !== "cashier") return reply({ error: "Only Cashier accounts can be created for the Billing POS" }, 400);
     if (password.length < 8 || password.length > 72) return reply({ error: "Temporary password must be 8 to 72 characters" }, 400);
 
     const email = `staff-${staffId}@pos.fzcart.test`;

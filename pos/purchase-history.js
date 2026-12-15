@@ -9,7 +9,7 @@ async function boot(){
  try{var sr=await sb.auth.getSession(),session=sr.data.session;if(!session){login();return;}
   var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
   var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
-  if(!(p&&p.role==='admin')&&!(s&&s.active&&s.staff_role==='manager')){await sb.auth.signOut();login('Manager or admin access is required.');return;}
+  if(!(p&&p.role==='admin')){await sb.auth.signOut();login('Only the Admin account can access Inventory.');return;}
   await load();
  }catch(e){view.innerHTML='<section class="ph-panel"><h2>Purchase history unavailable</h2><p class="ph-muted">'+esc(e.message)+'</p><p class="ph-muted">Manager read policies for invoice, line and supplier records must be installed.</p></section>';}
 }

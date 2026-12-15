@@ -8,7 +8,7 @@ async function boot(){
  try{var sr=await sb.auth.getSession(),session=sr.data.session;if(!session){login();return;}
  var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
  var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
- if(!(p&&p.role==='admin')&&!(s&&s.active&&s.staff_role==='manager')){await sb.auth.signOut();login('Manager or admin access is required.');return;}
+ if(!(p&&p.role==='admin')){await sb.auth.signOut();login('Only the Admin account can access Inventory.');return;}
  await refresh();
  }catch(e){view.innerHTML='<div class="sm-panel"><h2>Movement history unavailable</h2><p class="sm-muted">'+esc(e.message)+'</p><p class="sm-muted">Manager read access to the inventory ledger is included in the POS draft schema.</p></div>';}
 }

@@ -26,6 +26,7 @@ test('Admin can create POS staff by Staff ID and review shift reconciliation',{t
   await page.locator('#ss-staff').getByText('Test Cashier',{exact:true}).waitFor();
   await page.locator('#ss-code').fill('3040');
   await page.locator('#ss-name').fill('New Cashier');
+  assert.equal(await page.locator('#ss-role option').count(),1);
   await page.locator('#ss-role').selectOption('cashier');
   await page.locator('#ss-password').fill('TempPass3040!');
   await page.locator('#ss-form button').click();
