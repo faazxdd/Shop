@@ -17,7 +17,7 @@ async function boot(){
   var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
   if(!(p&&p.role==='admin')){await sb.auth.signOut();login('Only the Admin account can manage staff and shifts.');return;}
   state.role=p&&p.role==='admin'?'Admin':'Manager';await load();
- }catch(e){view.innerHTML='<section class="ss-panel"><h2>Staff &amp; Shifts unavailable</h2><p class="ss-muted">'+esc(e.message)+'</p></section>';}
+ }catch(e){view.innerHTML='<section class="ss-panel"><h2>Staff Management unavailable</h2><p class="ss-muted">'+esc(e.message)+'</p></section>';}
 }
 async function invoke(body){
  var r=await sb.functions.invoke('pos-staff-admin',{body:body});
