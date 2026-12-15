@@ -17,6 +17,7 @@ declare
   v_allocated integer;
   v_new_qty bigint;
   v_refunded numeric(12,2):=0;
+  v_refund_amount numeric(12,2);
   v_items integer:=0;
 begin
   if (select auth.uid()) is null or not private.pos_can_manage() then
@@ -70,9 +71,15 @@ begin
   for v_payment in
     select * from public.pos_payments where sale_id=p_sale_id order by id
   loop
-    insert into public.pos_refunds(sale_id,refund_method,amount,reference,reason,created_by)
-    values(p_sale_id,v_payment.payment_method,v_payment.amount,v_payment.reference,v_reason,(select auth.uid()));
-    v_refunded:=v_refunded+v_payment.amount;
+    v_refund_amount:=v_payment.amount;
+    if v_payment.payment_method='cash' then
+      v_refund_amount:=v_payment.amount-v_sale.change_given;
+    end if;
+    if v_refund_amount>0 then
+      insert into public.pos_refunds(sale_id,refund_method,amount,reference,reason,created_by)
+      values(p_sale_id,v_payment.payment_method,v_refund_amount,v_payment.reference,v_reason,(select auth.uid()));
+      v_refunded:=v_refunded+v_refund_amount;
+    end if;
   end loop;
   if round(v_refunded,2)<>v_sale.grand_total then
     raise exception 'Original payments do not reconcile with sale total; void blocked';
