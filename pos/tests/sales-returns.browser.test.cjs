@@ -24,8 +24,8 @@ test('Customer Sales Return looks up original receipt and requires Admin PIN for
   await page.locator('#sr-receipt').fill('44');await page.locator('#sr-search button').click();
   await page.getByText('Test POS Item',{exact:true}).waitFor();
   await page.locator('.sr-reason').fill('Customer changed mind');
-  page.once('dialog',d=>d.accept('1234'));
   await page.locator('.sr-submit').click();
+  await page.locator('#sr-pin-value').fill('1234');await page.locator('#sr-pin-form button[type="submit"]').click();
   await page.getByText('Customer return completed. Refund AED 10.00.').waitFor();
   const call=await page.evaluate(()=>window.__calls.find(x=>x.name==='pos_return_sale_item'));
   assert.equal(call.args.p_admin_pin,'1234');assert.equal(call.args.p_quantity,1);assert.equal(call.args.p_restock,true);
