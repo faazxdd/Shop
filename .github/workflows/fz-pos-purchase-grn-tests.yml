@@ -28,4 +28,5 @@ jobs:
           node --check pos/stock-out.js
           node --check pos/aging-stock.js
           node --check pos/stock-movement.js
+          node --check pos/suppliers.js
           timeout 60s node --test pos/tests/*.browser.test.cjs
