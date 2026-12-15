@@ -138,7 +138,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $fn$
 declare
   v_id uuid;
   v_name text := nullif(btrim(coalesce(p_name,'')),'');
@@ -183,14 +183,14 @@ begin
   end if;
   return jsonb_build_object('supplier_id',v_id,'name',v_name,'opening_balance',v_balance);
 end;
-$;
+$fn$;
 
 create or replace function public.pos_set_supplier_active(p_supplier_id uuid,p_active boolean)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $fn$
 declare v_name text;
 begin
   if (select auth.uid()) is null or not private.pos_can_manage() then
@@ -202,7 +202,7 @@ begin
   if not found then raise exception 'Supplier not found'; end if;
   return jsonb_build_object('supplier_id',p_supplier_id,'name',v_name,'active',p_active);
 end;
-$;
+$fn$;
 
 -- CSV imports are one atomic transaction: any invalid row rejects the complete batch.
 create or replace function public.pos_bulk_save_suppliers(p_rows jsonb)
@@ -210,7 +210,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $fn$
 declare
   v_row jsonb;
   v_result jsonb;
@@ -255,7 +255,7 @@ begin
   end loop;
   return jsonb_build_object('imported',v_count,'suppliers',v_results);
 end;
-$;
+$fn$;
 
 revoke all on function public.pos_save_supplier(uuid,text,text,text,text,text,text,text,text,numeric,text) from public,anon;
 revoke all on function public.pos_set_supplier_active(uuid,boolean) from public,anon;
