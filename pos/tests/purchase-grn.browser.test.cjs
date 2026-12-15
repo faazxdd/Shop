@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../..');
-const mock = String.raw\`
+const mock = String.raw`
 (function(){
   const db = {stock:5,reserved:2,invoice:null,invoiceLines:[],grns:[],grnLines:[],calls:[],supplier:{id:'supplier-1',name:'Staging Supplier',active:true},product:{id:'product-1',sku:'SKU-001',name:'Test Product',barcode:'123456789',purchase_price:10,fulfillment_type:'own_stock'}};
   function rows(table,filters,inFilters,limit){
@@ -53,7 +53,7 @@ const mock = String.raw\`
       return {data:{},error:null};
     }
   };
-})();\`;
+})();`;
 let server;
 test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},async t=>{
   server=http.createServer((req,res)=>{
