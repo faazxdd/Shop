@@ -70,7 +70,7 @@ begin
     'available_units',coalesce(sum(greatest(0,p.quantity-p.reserved_quantity)),0),
     'valuation',round(coalesce(sum(coalesce(b.batch_value,0)+
       greatest(0,p.quantity-coalesce(b.batch_qty,0))*p.purchase_price),0),2),
-    'low_stock_products',count(*) filter(where p.quantity<=p.min_stock_alert),
+    'low_stock_products',count(*) filter(where p.quantity-p.reserved_quantity<=p.min_stock_alert),
     'aging_90_plus_units',coalesce(sum(b.aged_90_plus),0),
     'legacy_unaged_units',coalesce(sum(greatest(0,p.quantity-coalesce(b.batch_qty,0))),0)
   )
@@ -107,7 +107,7 @@ begin
            order by d.day),'[]'::jsonb)
     into v_daily
     from (
-      select s.created_at::date as day,
+      select timezone('Asia/Dubai',s.created_at)::date as day,
         round(sum(i.line_total-i.vat_amount),2) as net_sales,
         round(sum(i.line_total-i.vat_amount-i.unit_cost_snapshot*i.quantity),2) as gp
         from public.pos_sales s
@@ -115,7 +115,7 @@ begin
        where s.status='completed'
          and s.created_at>=(p_from::timestamp at time zone 'Asia/Dubai')
          and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
-       group by s.created_at::date
+       group by timezone('Asia/Dubai',s.created_at)::date
     ) d;
 
   with sale_metrics as (
