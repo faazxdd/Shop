@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../..');
 const mock=String.raw`
 (function(){
  Object.defineProperty(window,'localStorage',{value:{_v:{},getItem(k){return this._v[k]||null;},setItem(k,v){this._v[k]=String(v);},removeItem(k){delete this._v[k];}},configurable:true});
- window.__sb={auth:{getSession:async()=>({data:{session:{user:{id:'admin-test'}}},error:null}),signOut:async()=>({error:null}),signInWithPassword:async()=>({error:null})},from:table=>({select(){return this;},eq(){return this;},maybeSingle(){return Promise.resolve({data:table==='profiles'?{role:'admin'}:null,error:null});}})};
+ window.__sb={auth:{getSession:async()=>({data:{session:{user:{id:'admin-test'}}},error:null}),signOut:async()=>({error:null}),signInWithPassword:async()=>({error:null})},from:table=>({select(){return this;},eq(){return this;},maybeSingle(){return Promise.resolve({data:table==='profiles'?{role:'admin'}:null,error:null});}}),rpc:async(name,args)=>({data:name==='pos_admin_pin_status'?{configured:true}:name==='pos_admin_pin_authorize'?{ok:args.p_pin==='1234',message:'Wrong PIN'}:{ok:true},error:null})};
 })();
 `;
 test('POS settings are Admin-only and save printer paper layout without exposing VAT controls',{timeout:120000},async()=>{
@@ -23,6 +23,9 @@ test('POS settings are Admin-only and save printer paper layout without exposing
   await page.addScriptTag({content:'const sb=window.__sb;'});
   await page.addScriptTag({content:js});
   await page.evaluate(()=>document.dispatchEvent(new Event('DOMContentLoaded')));
+  await page.locator('#st-pin').waitFor({timeout:10000});
+  await page.locator('#st-pin').fill('1234');
+  await page.locator('#st-pin-form button').click();
   await page.locator('#st-paper-size').waitFor({timeout:10000});
   assert.equal(await page.locator('#st-vat-enabled').count(),0);
   await page.locator('#st-paper-size').selectOption('58mm');
