@@ -31,7 +31,7 @@ begin
     raise exception 'Manager permission required' using errcode='42501';
   end if;
   return query
-  select s.user_id,u.email,s.display_name,s.staff_role,s.active,s.created_at,s.updated_at
+  select s.user_id,u.email::text,s.display_name,s.staff_role,s.active,s.created_at,s.updated_at
     from public.pos_staff s
     join auth.users u on u.id=s.user_id
    order by s.created_at desc;
