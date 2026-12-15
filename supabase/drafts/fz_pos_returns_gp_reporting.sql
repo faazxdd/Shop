@@ -270,7 +270,7 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object(
     'sale_id',id,'receipt_number',receipt_number,'created_at',created_at,
-    'grand_total',net_grand_total,'status',status,'gp',case when status='voided' then 0 else gp end,
+    'grand_total',case when status='voided' then 0 else net_grand_total end,'status',status,'gp',case when status='voided' then 0 else gp end,
     'net_sales',case when status='voided' then 0 else net_sales end,
     'margin_percent',case when status<>'voided' and net_sales<>0 then round(gp/net_sales*100,2) else 0 end
   ) order by created_at desc),'[]'::jsonb)
