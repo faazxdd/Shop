@@ -1,6 +1,6 @@
 # GRN + Purchase Invoice Staging Test Plan — FZ POS
 
-Status: **Not executed**. Production has not been modified. Apply the three draft SQL files to a disposable/staging database only, in this order: foundation migration, invoice/GRN schema, GRN RPCs.
+Status: **Partially executed in isolated staging**. See the execution record below; remaining tests are explicitly listed. Production has not been modified. Apply the three draft SQL files to a disposable/staging database only, in this order: foundation migration, invoice/GRN schema, GRN RPCs.
 
 ## Test setup
 - Create users: admin, active POS manager, cashier, ordinary customer.
@@ -42,3 +42,40 @@ Status: **Not executed**. Production has not been modified. Apply the three draf
 - Cancelling a draft GRN needs a dedicated audited RPC; do not delete GRN rows directly.
 - Purchase returns/reversals, supplier payments, FIFO consumption on sales, and frontend wiring remain separate phases.
 - Legacy stock without receipt layers must display as Legacy / Unaged.
+
+## Execution record — 2026-12-15
+
+Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvbgvoau, ap-south-1). This is a schema-compatible test harness based on the existing FZ Cart product/supplier/inventory columns and auth role function. No production records were copied. Production schema was checked read-only before and after; POS columns/tables remain absent there.
+
+### Passed in staging
+- Draft invoice saves and server-side totals are calculated.
+- Draft invoice save does not change stock.
+- Supplier invoice duplicate detection is case/whitespace normalized.
+- Incorrect invoice total is rejected.
+- Dropshipping products are rejected from physical purchase invoices.
+- Partial GRN creation does not change stock.
+- Matching partial GRN verification and posting.
+- Final GRN verification and posting closes the invoice.
+- Stock quantity increases while reserved quantity remains unchanged.
+- Each posted receipt creates a FIFO inventory batch and purchase movement.
+- Duplicate GRN posting is rejected.
+- Invoice event audit is append-only.
+- Cashier role is denied manager purchasing RPC access.
+- Cost/final-quantity variance is detected; posting is blocked until manager approval and reason.
+- Actual received unit cost is preserved in the batch.
+- Over-receipt is rejected and failed GRN creation leaves no partial GRN header.
+- Invoice editing is blocked after a GRN exists.
+- Function privileges checked: anon cannot execute the POS RPCs; authenticated can invoke them but the RPCs enforce manager/admin authorization.
+
+### Staging data snapshot after tests
+- 4 test invoices, 4 GRNs, 3 FIFO batches, 3 purchase movements, 14 invoice audit events.
+- Test product quantity: 18; reserved quantity: 2.
+- All records are disposable test data in staging.
+
+### Not yet certified
+- Full concurrency/race test with parallel sessions.
+- Full RLS tests using real browser sessions for admin, manager, cashier and customer.
+- Reversal/correction flow and draft GRN cancellation.
+- FIFO consumption during POS sale (POS sale RPC is not implemented yet).
+- Browser end-to-end run is tracked separately by GitHub Actions.
+- This harness is not a full clone of production; production-specific triggers and all surrounding migrations still require a disposable full-schema staging clone or a reviewed migration replay.
