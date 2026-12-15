@@ -10,7 +10,7 @@ async function boot(){
   var sr=await sb.auth.getSession(),session=sr.data.session;if(!session){login();return;}
   var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
   var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
-  if(!(p&&p.role==='admin')&&!(s&&s.active&&s.staff_role==='manager')){await sb.auth.signOut();login('Manager or admin access is required.');return;}
+  if(!(p&&p.role==='admin')){await sb.auth.signOut();login('Only the Admin account can access Inventory.');return;}
   state.role=p&&p.role==='admin'?'Admin':'Manager';await load();
  }catch(e){view.innerHTML='<section class="ag-panel"><h2>Aging Stock is not ready</h2><p class="ag-muted">'+esc(e.message)+'</p><p class="ag-muted">The reviewed POS schema and manager read policies must be installed before this report is available.</p></section>';}
 }
