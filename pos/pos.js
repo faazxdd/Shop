@@ -17,7 +17,7 @@ async function boot(){try{const sr=await sb.auth.getSession(),session=sr.data.se
  await page("Dashboard");
  }catch(e){view.innerHTML='<section class="panel"><h2>FZ POS could not load</h2><p class="muted">'+esc(e.message)+'</p></section>';}}
 async function dashboard(){
- view.innerHTML='<div class="intro"><h2>Shop overview</h2><p class="muted">Single-shop operations · AED currency · Shared FZ Cart inventory</p></div><div class="cards"><div class="card"><small>Today sales</small><strong>Loading…</strong></div><div class="card"><small>Gross profit</small><strong>Loading…</strong></div><div class="card"><small>Low stock</small><strong>Loading…</strong></div><div class="card"><small>90+ day stock</small><strong>Loading…</strong></div></div><div class="panel"><p class="muted">Loading live shop data…</p></div>';
+ view.innerHTML='<div class="intro"><h2>Inventory overview</h2><p class="muted">Private Admin workspace · AED currency · Shared FZ Cart stock</p></div><div class="cards"><div class="card"><small>Today sales</small><strong>Loading…</strong></div><div class="card"><small>Gross profit</small><strong>Loading…</strong></div><div class="card"><small>Low stock</small><strong>Loading…</strong></div><div class="card"><small>90+ day stock</small><strong>Loading…</strong></div></div><div class="panel"><p class="muted">Loading live shop data…</p></div>';
  try{
   const today=dateKey(new Date());
   const session=await data(sb.from("pos_register_sessions").select("id,opening_cash,opened_at,status").eq("cashier_id",currentUser.id).eq("status","open").maybeSingle());
