@@ -182,7 +182,7 @@ using (user_id = (select auth.uid()) or (select public.is_admin()));
 do $$
 declare t text;
 begin
-  foreach t in array array['purchase_invoices','purchase_invoice_lines','inventory_batches','pos_stock_outs','pos_sales','pos_sale_items','pos_payments','pos_register_sessions'] loop
+  foreach t in array array['purchase_invoices','purchase_invoice_lines','inventory_batches','pos_stock_outs'] loop
     execute format('drop policy if exists %I on public.%I', t||'_admin_read', t);
     execute format(
       'create policy %I on public.%I for select to authenticated using ((select public.is_admin()) or exists (select 1 from public.pos_staff s where s.user_id = (select auth.uid()) and s.active and s.staff_role = ''manager''))',
@@ -193,23 +193,45 @@ end $$;
 
 -- POS managers may read the catalogue and supplier master for purchasing.
 -- Writes remain restricted to admin-controlled product/supplier workflows and RPCs.
+-- Consolidate admin + manager read access into one SELECT policy, while keeping
+-- admin-only write policies separate. This avoids permissive-policy overlap.
+drop policy if exists products_admin_all on public.products;
 drop policy if exists products_pos_manager_read on public.products;
-create policy products_pos_manager_read on public.products
+drop policy if exists products_admin_manager_read on public.products;
+create policy products_admin_manager_read on public.products
 for select to authenticated
 using (
-  exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
+  (select public.is_admin())
+  or exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
 );
+create policy products_admin_insert on public.products for insert to authenticated
+with check ((select public.is_admin()));
+create policy products_admin_update on public.products for update to authenticated
+using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy products_admin_delete on public.products for delete to authenticated
+using ((select public.is_admin()));
 
+drop policy if exists suppliers_admin_all on public.suppliers;
 drop policy if exists suppliers_pos_manager_read on public.suppliers;
-create policy suppliers_pos_manager_read on public.suppliers
+drop policy if exists suppliers_admin_manager_read on public.suppliers;
+create policy suppliers_admin_manager_read on public.suppliers
 for select to authenticated
 using (
-  exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
+  (select public.is_admin())
+  or exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
 );
+create policy suppliers_admin_insert on public.suppliers for insert to authenticated
+with check ((select public.is_admin()));
+create policy suppliers_admin_update on public.suppliers for update to authenticated
+using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy suppliers_admin_delete on public.suppliers for delete to authenticated
+using ((select public.is_admin()));
 
--- Managers may inspect the append-only inventory ledger for operational reconciliation.
+-- One read policy for admins and managers on the append-only stock movement ledger.
+drop policy if exists movements_admin_read on public.inventory_movements;
 drop policy if exists inventory_movements_pos_manager_read on public.inventory_movements;
-create policy inventory_movements_pos_manager_read on public.inventory_movements
+drop policy if exists inventory_movements_admin_manager_read on public.inventory_movements;
+create policy inventory_movements_admin_manager_read on public.inventory_movements
 for select to authenticated
 using (
   (select public.is_admin())
