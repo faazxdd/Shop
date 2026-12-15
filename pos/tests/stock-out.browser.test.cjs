@@ -34,7 +34,7 @@ test('Stock Out manager UI posts audited RPC and preserves reserved stock', {tim
   html=html.replace('<link rel="stylesheet" href="stock-out.css">','<style>'+css+'</style>');
   html=html.replace('<script src="../vendor/supabase-2.110.1.js"></script><script src="../supabase.js"></script><script src="stock-out.js"></script>','<script>'+mock+'</script><script>const sb=window.__sb;</script><script>'+js+'</script>');
   await page.setContent(html,{waitUntil:'domcontentloaded'});
-  await page.locator('#so-product option[value="product-1"]').waitFor();
+  await page.locator('#so-product option[value="product-1"]').waitFor({state:'attached'});
   await page.locator('#so-product').selectOption('product-1');
   assert.equal(await page.locator('#so-available').innerText(),'8');
   await page.locator('#so-qty').fill('2');
