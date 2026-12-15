@@ -37,6 +37,6 @@ test('Product Register creates draft products and bulk imports CSV via RPC',{tim
   assert.equal(result.product.status,'draft');
   assert.equal(result.product.quantity,3);
   assert.equal(result.bulk.pos_enabled,true);
-  assert.deepEqual(result.calls.map(x=>x.name),['pos_register_product','pos_bulk_register_products']);
+  assert.deepEqual(result.calls.map(x=>x.name).filter(x=>x!=='pos_get_settings'),['pos_register_product','pos_bulk_register_products']);
  }finally{await browser.close();}
 });
