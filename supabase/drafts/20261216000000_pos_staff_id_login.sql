@@ -40,7 +40,7 @@ security definer
 set search_path = ''
 as $fn$
 begin
-  if (select auth.uid()) is null or not public.private.pos_can_manage() then
+  if (select auth.uid()) is null or not private.pos_can_manage() then
     raise exception 'Admin or manager access required' using errcode='42501';
   end if;
   return query
