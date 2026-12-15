@@ -24,14 +24,17 @@
 These files are kept in `supabase/drafts/`, not `supabase/migrations/`. They must not be applied to production until a full backup, complete staging replay, review and separate explicit production approval are complete.
 
 1. `20261215000000_fz_pos_foundation_draft.sql` — product barcode/POS flag, staff, purchase invoice, FIFO batch, stock-out, sales, payments and register tables with RLS.
-2. `fz_pos_invoice_grn_schema.sql` — GRN header/lines, invoice audit events, GRN-linked batch provenance and reversal event constraints.
+2. `fz_pos_invoice_grn_schema.sql` — GRN headers/lines, invoice audit events, GRN-linked batch provenance and reversal event constraints.
 3. `fz_pos_grn_rpcs.sql` — invoice draft, partial/final GRN, verification, posting, cancellation and guarded posted-GRN reversal.
 4. `fz_pos_inventory_rpcs.sql` — stock-out, supplier master, supplier bulk import, product register, product bulk import and cashier-safe product search.
-5. `fz_pos_sales_schema.sql` — POS session/sales extensions, VAT settings and cashier read policies.
-6. `fz_pos_sales_rpcs.sql` — register open/close, settings, server-side POS sale, split payments, discount permission, FIFO batch consumption and cost snapshots.
-7. `fz_pos_staff_rpcs.sql` — manager/admin staff assignment and staff roster.
-8. `fz_pos_supplier_ledger_schema.sql` — append-only supplier payment ledger.
-9. `fz_pos_management_rpcs.sql` — supplier balances/payment/reversal ledger and manager-only sales, GP, margin and inventory reports.
+5. `fz_pos_staff_rpcs.sql` — manager/admin staff assignment and staff roster; grants manager helper access needed by staff RLS.
+6. `fz_pos_returns_schema.sql` — sale-to-FIFO-batch allocation history and refund ledger.
+7. `fz_pos_sales_schema.sql` — register session extensions, VAT settings and cashier read policies.
+8. `fz_pos_sales_rpcs.sql` — register open/close, settings, server-side POS sale, split payments, discount permission, FIFO batch consumption and cost snapshots.
+9. `fz_pos_returns_rpcs.sql` — manager-only full-sale void/refund with FIFO stock restoration. Partial item returns remain deferred.
+10. `fz_pos_supplier_ledger_schema.sql` — append-only supplier payment ledger.
+11. `fz_pos_supplier_payment_rpcs.sql` — supplier balance, payment, reversal and ledger RPCs.
+12. `fz_pos_reporting_rpcs.sql` — manager-only sales, GP, margin, current stock valuation, low-stock, ageing and recent-receipt reports using UAE local-day boundaries.
 
 ## Staging verification completed
 The isolated free-tier `FZ POS Staging` project (ref `tvxowtexxhhlzvbgvoau`) has been used for SQL exercises. No production records were copied. Tested cases include:
