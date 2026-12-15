@@ -43,6 +43,14 @@ create table if not exists public.purchase_invoice_events (
   created_at timestamptz not null default now()
 );
 
+-- Case/whitespace-insensitive duplicate protection also closes concurrent insert races.
+create unique index if not exists purchase_invoices_supplier_normalized_number_uidx
+  on public.purchase_invoices(
+    supplier_id,
+    lower(regexp_replace(btrim(invoice_number),'[[:space:]]+','','g'))
+  )
+  where status <> 'cancelled';
+
 create index if not exists purchase_grns_invoice_idx
   on public.purchase_grns(purchase_invoice_id,created_at);
 create index if not exists purchase_grn_lines_invoice_line_idx
