@@ -25,7 +25,7 @@ test('Management reports display GP, margin and manager full-sale void',{timeout
   await page.locator('#rp-recent [data-void]').waitFor();
   page.on('dialog',d=>d.type()==='prompt'?d.accept('Test void reason'):d.accept());
   await page.locator('#rp-recent [data-void]').click();
-  await page.getByText('Sale voided. Stock restored and refunds recorded.').waitFor();
+  await page.getByText('Sale voided. Stock restored and refund records created. Process any required external card/bank refund separately.').waitFor();
   const calls=await page.evaluate(()=>window.__db.calls.map(x=>x.name));
   assert.deepEqual(calls,['pos_get_management_reports','pos_void_sale','pos_get_management_reports']);
  }finally{await browser.close();}
