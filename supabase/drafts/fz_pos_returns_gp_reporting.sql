@@ -243,13 +243,13 @@ begin
   ), all_days as (
     select day_key,sum(net_sales) net_sales,sum(gp) gp from (
       select * from sold_days union all select * from return_days
-    ) x group by day
+    ) x group by day_key
   )
   select coalesce(jsonb_agg(jsonb_build_object('date',d.day_key,'net_sales',round(d.net_sales,2),'gp',round(d.gp,2)) order by d.day_key),'[]'::jsonb)
     into v_daily from all_days d;
 
   with sale_metrics as (
-    select s.id,s.receipt_number,s.created_at,s.grand_total,s.status,
+    select s.id,s.receipt_number,s.created_at,(s.grand_total-coalesce((select sum(r.refund_total) from public.pos_sale_returns r where r.sale_id=s.id),0)) net_grand_total,s.status,
       round(coalesce(sum(i.line_total-i.vat_amount),0)
         -coalesce((select sum(ri.refund_amount-ri.vat_refund_amount)
           from public.pos_sale_return_items ri where ri.sale_item_id in
@@ -270,7 +270,7 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object(
     'sale_id',id,'receipt_number',receipt_number,'created_at',created_at,
-    'grand_total',grand_total,'status',status,'gp',case when status='voided' then 0 else gp end,
+    'grand_total',net_grand_total,'status',status,'gp',case when status='voided' then 0 else gp end,
     'net_sales',case when status='voided' then 0 else net_sales end,
     'margin_percent',case when status<>'voided' and net_sales<>0 then round(gp/net_sales*100,2) else 0 end
   ) order by created_at desc),'[]'::jsonb)
