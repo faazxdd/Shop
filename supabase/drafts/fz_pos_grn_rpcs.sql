@@ -431,10 +431,10 @@ begin
     order by gl.product_id,gl.id
   loop
     insert into public.inventory_batches
-      (product_id,purchase_invoice_id,purchase_invoice_line_id,grn_posted_at,
+      (product_id,purchase_invoice_id,purchase_invoice_line_id,purchase_grn_id,grn_posted_at,
        received_quantity,remaining_quantity,unit_cost)
     values
-      (v_line.product_id,v_invoice.id,v_line.purchase_invoice_line_id,now(),
+      (v_line.product_id,v_invoice.id,v_line.purchase_invoice_line_id,p_grn_id,now(),
        v_line.quantity_received,v_line.quantity_received,v_line.unit_cost_received);
     update public.purchase_invoice_lines
        set quantity_received=quantity_received+v_line.quantity_received
@@ -538,5 +538,90 @@ $;
 
 revoke all on function public.pos_cancel_grn(uuid,text) from public,anon;
 grant execute on function public.pos_cancel_grn(uuid,text) to authenticated;
+
+
+-- Reverse a posted GRN only when no part of that receipt has been consumed and
+-- it is the invoice's only posted GRN. Otherwise stock/COGS history needs a
+-- controlled stock-out/credit-note workflow; this RPC refuses unsafe reversal.
+create or replace function public.pos_reverse_grn(p_grn_id uuid,p_reason text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_grn public.purchase_grns%rowtype;
+  v_invoice public.purchase_invoices%rowtype;
+  v_line record;
+  v_product public.products%rowtype;
+  v_batch public.inventory_batches%rowtype;
+  v_qty bigint;
+  v_new_qty bigint;
+  v_units bigint:=0;
+  v_products integer:=0;
+  v_reason text;
+begin
+  if (select auth.uid()) is null or not private.pos_can_manage() then
+    raise exception 'Manager permission required' using errcode='42501';
+  end if;
+  v_reason:=nullif(left(btrim(coalesce(p_reason,'')),1000),'');
+  if v_reason is null then raise exception 'Reversal reason is required'; end if;
+
+  select * into v_grn from public.purchase_grns where id=p_grn_id for update;
+  if not found then raise exception 'GRN not found'; end if;
+  if v_grn.status<>'posted' then raise exception 'Only a posted GRN can be reversed'; end if;
+
+  select * into v_invoice from public.purchase_invoices where id=v_grn.purchase_invoice_id for update;
+  if not found then raise exception 'Purchase invoice not found'; end if;
+  if exists(select 1 from public.purchase_grns g where g.purchase_invoice_id=v_invoice.id and g.status='posted' and g.id<>v_grn.id) then
+    raise exception 'This invoice has other posted GRNs; reverse/reconcile them first';
+  end if;
+
+  for v_line in
+    select gl.product_id,gl.quantity_received,gl.id
+    from public.purchase_grn_lines gl where gl.grn_id=p_grn_id
+    order by gl.product_id,gl.id
+  loop
+    select * into v_product from public.products where id=v_line.product_id for update;
+    if not found then raise exception 'Product not found'; end if;
+    v_qty:=v_line.quantity_received;
+    if v_product.quantity-v_product.reserved_quantity<v_qty then
+      raise exception 'Cannot reverse GRN: available stock is below the received quantity';
+    end if;
+    select * into v_batch from public.inventory_batches
+      where purchase_grn_id=p_grn_id and product_id=v_line.product_id
+        and purchase_invoice_line_id=(select gl2.purchase_invoice_line_id from public.purchase_grn_lines gl2 where gl2.id=v_line.id)
+      for update;
+    if not found or v_batch.remaining_quantity<v_qty then
+      raise exception 'Cannot reverse GRN: receipt batch stock has already been consumed or adjusted';
+    end if;
+    update public.inventory_batches set remaining_quantity=remaining_quantity-v_qty::integer where id=v_batch.id;
+    v_new_qty:=v_product.quantity::bigint-v_qty;
+    perform pg_catalog.set_config('app.inventory_op','on',true);
+    update public.products set quantity=v_new_qty::integer where id=v_product.id;
+    insert into public.inventory_movements
+      (product_id,movement_type,quantity_change,reserved_change,quantity_after,reserved_after,reason,created_by)
+    values
+      (v_product.id,'reversal',-v_qty::integer,0,v_new_qty::integer,v_product.reserved_quantity,
+       left('GRN reversal '||v_grn.grn_number||' / '||v_reason,300),(select auth.uid()));
+    update public.purchase_invoice_lines
+      set quantity_received=quantity_received-v_qty::integer
+      where id=(select gl3.purchase_invoice_line_id from public.purchase_grn_lines gl3 where gl3.id=v_line.id);
+    v_units:=v_units+v_qty;
+    v_products:=v_products+1;
+  end loop;
+
+  update public.purchase_grns set status='reversed',updated_at=now() where id=p_grn_id;
+  update public.purchase_invoices
+    set status='received',posted_by=null,posted_at=null,updated_at=now()
+    where id=v_invoice.id;
+  insert into public.purchase_invoice_events(purchase_invoice_id,event_type,event_data,actor_id)
+  values(v_invoice.id,'grn_reversed',jsonb_build_object('grn_id',p_grn_id,'units_removed',v_units,'reason',v_reason,'stock_changed',true),(select auth.uid()));
+  return jsonb_build_object('grn_id',p_grn_id,'status','reversed','units_removed',v_units,'products_updated',v_products,'stock_changed',true);
+end;
+$;
+
+revoke all on function public.pos_reverse_grn(uuid,text) from public,anon;
+grant execute on function public.pos_reverse_grn(uuid,text) to authenticated;
 
 commit;
