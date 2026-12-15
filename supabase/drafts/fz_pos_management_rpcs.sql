@@ -109,13 +109,13 @@ begin
        select sum(si.line_total-si.vat_amount-si.unit_cost_snapshot*si.quantity) gp_total
        from public.pos_sale_items si where si.sale_id=s2.id
       ) x2 on true
-      where s2.status='completed' and s2.created_at>=p_from::timestamptz and s2.created_at<(p_to+1)::timestamptz
+      where s2.status='completed' and s2.created_at>=(p_from::timestamp at time zone 'Asia/Dubai') and s2.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
       group by s2.created_at::date) d),'[]'::jsonb),
   'top_products',coalesce((select jsonb_agg(jsonb_build_object('product_name',q.product_name,'units',q.units,'net_sales',q.net_sales,'gross_profit',q.gp) order by q.net_sales desc)
    from (select si.product_name_snapshot product_name,sum(si.quantity) units,sum(si.line_total-si.vat_amount) net_sales,
      sum(si.line_total-si.vat_amount-si.unit_cost_snapshot*si.quantity) gp
      from public.pos_sale_items si join public.pos_sales s2 on s2.id=si.sale_id
-     where s2.status='completed' and s2.created_at>=p_from::timestamptz and s2.created_at<(p_to+1)::timestamptz
+     where s2.status='completed' and s2.created_at>=(p_from::timestamp at time zone 'Asia/Dubai') and s2.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
      group by si.product_name_snapshot order by sum(si.line_total-si.vat_amount) desc limit 10) q),'[]'::jsonb)
  ) into v_result
  from public.pos_sales s
@@ -123,7 +123,7 @@ begin
    sum(si.line_total-si.vat_amount-si.unit_cost_snapshot*si.quantity) gp_total
    from public.pos_sale_items si where si.sale_id=s.id) x on true
  left join lateral(select count(*) invoice_count,sum(invoice_total) posted_total
-   from public.purchase_invoices where status='posted' and posted_at>=p_from::timestamptz and posted_at<(p_to+1)::timestamptz) pi on true
+   from public.purchase_invoices where status='posted' and posted_at>=(p_from::timestamp at time zone 'Asia/Dubai') and posted_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')) pi on true
  left join lateral(select sum(p.quantity) units,sum(p.reserved_quantity) reserved,
    sum(p.quantity-p.reserved_quantity) available,
    sum(coalesce(b.batch_value,0)+greatest(0,p.quantity-coalesce(b.batch_units,0))*p.purchase_price) valuation,
@@ -134,7 +134,7 @@ begin
      sum(ib.remaining_quantity) filter(where ib.grn_posted_at<now()-interval '90 days') aging_90_plus
      from public.inventory_batches ib where ib.product_id=p.id) b on true
    where p.fulfillment_type='own_stock') inv on true
- where s.status='completed' and s.created_at>=p_from::timestamptz and s.created_at<(p_to+1)::timestamptz;
+ where s.status='completed' and s.created_at>=(p_from::timestamp at time zone 'Asia/Dubai') and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai');
  return v_result;
 end;
 $fn$;
