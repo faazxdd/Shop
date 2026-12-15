@@ -199,6 +199,7 @@ begin
   if (select auth.uid()) is null or not private.pos_can_sell() then
     raise exception 'POS staff permission required' using errcode='42501';
   end if;
+  if p_register_session_id is null then raise exception 'Register session is required'; end if;
   if nullif(btrim(coalesce(p_idempotency_key,'')),'') is null or length(p_idempotency_key)>120 then
     raise exception 'A valid idempotency key is required';
   end if;
@@ -287,7 +288,7 @@ begin
     elsif v_idx=v_line_count then
       v_line_discount:=v_discount-v_discount_allocated;
     else
-      v_line_discount:=round(v_discount*v_line_subtotal/v_subtotal,2);
+      v_line_discount:=least(v_discount-v_discount_allocated,round(v_discount*v_line_subtotal/v_subtotal,2));
     end if;
     v_discount_allocated:=v_discount_allocated+v_line_discount;
     v_taxable:=v_line_subtotal-v_line_discount;
@@ -317,7 +318,7 @@ begin
     if jsonb_typeof(v_payment)<>'object' then raise exception 'Invalid payment row'; end if;
     v_method:=v_payment->>'payment_method';
     v_amount:=round(coalesce(nullif(v_payment->>'amount','')::numeric,0),2);
-    if v_method not in ('cash','card','other') or v_amount<=0 then
+    if v_method is null or v_method not in ('cash','card','other') or v_amount<=0 then
       raise exception 'Payment method or amount is invalid';
     end if;
     v_payment_total:=v_payment_total+v_amount;
