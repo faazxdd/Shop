@@ -34,3 +34,23 @@ test('POS settings are Admin-only and save printer paper layout without exposing
   assert.equal(await page.evaluate(()=>localStorage.getItem('fzpos_paper_size')),'58mm');
  }finally{await browser.close();}
 });
+
+test('Admin can set the first PIN without storing it in browser storage',{timeout:120000},async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1000,height:900}});
+  let html=fs.readFileSync(path.join(root,'pos/settings.html'),'utf8');
+  const base=fs.readFileSync(path.join(root,'pos/pos.css'),'utf8'),css=fs.readFileSync(path.join(root,'pos/settings.css'),'utf8'),js=fs.readFileSync(path.join(root,'pos/settings.js'),'utf8');
+  html=html.replace('<link rel="stylesheet" href="pos.css">','<style>'+base+'</style>').replace('<link rel="stylesheet" href="settings.css">','<style>'+css+'</style>');
+  html=html.replace(/<script[^>]*><\/script>/g,'');
+  const firstPinMock=mock.replace("{configured:true}","{configured:false}").replace("name==='pos_admin_pin_authorize'?{ok:args.p_pin==='1234',message:'Wrong PIN'}","name==='pos_admin_pin_authorize'?{ok:args.p_pin==='1234',message:'Wrong PIN'}:name==='pos_admin_pin_set'?{ok:args.p_new_pin==='1234'}");
+  await page.setContent(html,{waitUntil:'domcontentloaded'});
+  await page.addScriptTag({content:firstPinMock});await page.addScriptTag({content:'const sb=window.__sb;'});await page.addScriptTag({content:js});
+  await page.evaluate(()=>document.dispatchEvent(new Event('DOMContentLoaded')));
+  await page.locator('#st-new-pin').waitFor({timeout:10000});
+  await page.locator('#st-new-pin').fill('1234');await page.locator('#st-confirm-pin').fill('1234');
+  await page.locator('#st-pin-setup button').click();
+  await page.locator('#st-paper-size').waitFor({timeout:10000});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('fzpos_admin_pin')),null);
+ }finally{await browser.close();}
+});
