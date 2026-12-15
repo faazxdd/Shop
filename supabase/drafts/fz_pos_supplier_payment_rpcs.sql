@@ -147,12 +147,12 @@ begin
    (s.opening_balance+coalesce(i.total,0)-coalesce(p.net_paid,0))::numeric
  from public.suppliers s
  left join (
-   select supplier_id,sum(invoice_total) total
-   from public.purchase_invoices where status='posted' group by supplier_id
+   select pi.supplier_id,sum(pi.invoice_total) total
+   from public.purchase_invoices pi where pi.status='posted' group by pi.supplier_id
  ) i on i.supplier_id=s.id
  left join (
-   select supplier_id,sum(case when entry_type='payment' then amount else -amount end) net_paid
-   from public.supplier_payment_entries group by supplier_id
+   select e.supplier_id,sum(case when e.entry_type='payment' then e.amount else -e.amount end) net_paid
+   from public.supplier_payment_entries e group by e.supplier_id
  ) p on p.supplier_id=s.id
  order by s.name;
 end;
