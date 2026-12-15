@@ -1,6 +1,8 @@
 -- FZ POS staff management RPCs. Draft only; depends on foundation + private.pos_can_manage.
 begin;
 
+grant execute on function private.pos_can_manage() to authenticated;
+
 drop policy if exists pos_staff_manager_read on public.pos_staff;
 create policy pos_staff_manager_read on public.pos_staff
 for select to authenticated
@@ -57,7 +59,7 @@ begin
   if nullif(btrim(coalesce(p_email,'')),'') is null or length(p_email)>254 then
     raise exception 'A valid account email is required';
   end if;
-  if p_staff_role not in ('manager','cashier') or p_active is null then
+  if p_staff_role is null or p_staff_role not in ('manager','cashier') or p_active is null then
     raise exception 'Staff role and active state are required';
   end if;
   select id into v_user_id from auth.users where lower(email)=lower(btrim(p_email)) limit 1;
