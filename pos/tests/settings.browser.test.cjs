@@ -6,6 +6,7 @@ const {chromium}=require('@playwright/test');
 const root=path.resolve(__dirname,'../..');
 const mock=String.raw`
 (function(){
+ Object.defineProperty(window,'localStorage',{value:{_v:{},getItem(k){return this._v[k]||null;},setItem(k,v){this._v[k]=String(v);},removeItem(k){delete this._v[k];}},configurable:true});
  window.__sb={auth:{getSession:async()=>({data:{session:{user:{id:'admin-test'}}},error:null}),signOut:async()=>({error:null}),signInWithPassword:async()=>({error:null})},from:table=>({select(){return this;},eq(){return this;},maybeSingle(){return Promise.resolve({data:table==='profiles'?{role:'admin'}:null,error:null});}})};
 })();
 `;
