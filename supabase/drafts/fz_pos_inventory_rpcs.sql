@@ -237,11 +237,11 @@ begin
          and s.active
     ) then raise exception 'Supplier already exists: %',v_name; end if;
     if exists (
-      select 1 from jsonb_array_elements(p_rows) x(value)
-       where lower(regexp_replace(btrim(coalesce(x.value->>'name','')),'[[:space:]]+','','g'))=
-             lower(regexp_replace(v_name,'[[:space:]]+','','g'))
-         and x.value <> v_row
-    ) then raise exception 'Duplicate supplier name in import: %',v_name; end if;
+      select 1
+        from jsonb_array_elements(p_rows) x(value)
+       group by lower(regexp_replace(btrim(coalesce(x.value->>'name','')),'[[:space:]]+','','g'))
+      having count(*)>1
+    ) then raise exception 'Duplicate supplier names in import are not allowed'; end if;
   end loop;
   for v_row in select value from jsonb_array_elements(p_rows)
   loop
