@@ -5,7 +5,7 @@
 var $=function(s,r){return (r||document).querySelector(s);};
 var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
 var money=function(n){return 'AED '+Number(n||0).toFixed(2);};
-var today=function(){return new Date().toISOString().slice(0,10);};
+var today=function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 var state={user:null,role:null,suppliers:[],products:[],invoiceId:null,invoice:null,invoiceLocked:false,lines:[],grns:[]};
 var view=$('#view');
 function message(msg,type){var el=$('#pos-message');if(!el)return;el.className='pos-message '+(type||'info');el.textContent=msg;el.hidden=false;}
