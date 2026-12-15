@@ -99,7 +99,9 @@ begin
    'reserved_units',coalesce(max(inv.reserved),0),
    'available_units',coalesce(max(inv.available),0),
    'valuation',coalesce(max(inv.valuation),0),
-   'low_stock_products',coalesce(max(inv.low_stock),0)
+   'low_stock_products',coalesce(max(inv.low_stock),0),
+   'aging_90_plus_units',coalesce(max(inv.aging_90_plus),0),
+   'legacy_unaged_units',coalesce(max(inv.legacy_units),0)
   ),
   'daily_sales',coalesce((select jsonb_agg(jsonb_build_object('date',d.sales_date,'net_sales',d.net_sales,'gross_profit',d.gp) order by d.sales_date)
     from (select s2.created_at::date as sales_date,sum(s2.grand_total-s2.vat_total) net_sales,sum(coalesce(x2.gp_total,0)) gp
@@ -125,8 +127,12 @@ begin
  left join lateral(select sum(p.quantity) units,sum(p.reserved_quantity) reserved,
    sum(p.quantity-p.reserved_quantity) available,
    sum(coalesce(b.batch_value,0)+greatest(0,p.quantity-coalesce(b.batch_units,0))*p.purchase_price) valuation,
-   count(*) filter(where p.quantity<=p.min_stock_alert) low_stock
-   from public.products p left join lateral(select sum(ib.remaining_quantity) batch_units,sum(ib.remaining_quantity*ib.unit_cost) batch_value from public.inventory_batches ib where ib.product_id=p.id) b on true
+   count(*) filter(where p.quantity<=p.min_stock_alert) low_stock,
+   sum(coalesce(b.aging_90_plus,0)) aging_90_plus,
+   sum(greatest(0,p.quantity-coalesce(b.batch_units,0))) legacy_units
+   from public.products p left join lateral(select sum(ib.remaining_quantity) batch_units,sum(ib.remaining_quantity*ib.unit_cost) batch_value,
+     sum(ib.remaining_quantity) filter(where ib.grn_posted_at<now()-interval '90 days') aging_90_plus
+     from public.inventory_batches ib where ib.product_id=p.id) b on true
    where p.fulfillment_type='own_stock') inv on true
  where s.status='completed' and s.created_at>=p_from::timestamptz and s.created_at<(p_to+1)::timestamptz;
  return v_result;
