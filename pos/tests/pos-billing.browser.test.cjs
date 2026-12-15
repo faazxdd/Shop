@@ -28,12 +28,12 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   await page.locator('#pb-search').press('Enter');
   await page.locator('#pb-cart tbody').getByText('Test POS Item',{exact:true}).waitFor();
   assert.equal(await page.locator('#pb-cart input[data-qty="p1"]').inputValue(),'1');
-  page.once('dialog',d=>d.accept('1234'));
   await page.locator('#pb-cart [data-remove="p1"]').click();
+  await page.locator('#pb-pin-value').fill('1234');await page.locator('#pb-pin-form button[type="submit"]').click();
   await page.locator('#pb-cart tbody').getByText('Cart is empty.').waitFor();
   await page.locator('#pb-search').fill('12345');await page.locator('#pb-search').press('Enter');
-  page.once('dialog',d=>d.accept('1234'));
   await page.locator('#pb-hold').click();
+  await page.locator('#pb-pin-value').fill('1234');await page.locator('#pb-pin-form button[type="submit"]').click();
   assert.equal((await page.evaluate(()=>window.__db.calls.find(x=>x.name==='pos_hold_bill').args.p_admin_pin)),'1234');
   await page.locator('#pb-search').fill('12345');await page.locator('#pb-search').press('Enter');
   await page.locator('#pb-cart tbody').getByText('Test POS Item',{exact:true}).waitFor();
