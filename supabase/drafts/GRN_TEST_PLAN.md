@@ -48,6 +48,13 @@ Status: **Partially executed in isolated staging**. See the execution record bel
 - Added the cancellation action to the Purchase & GRN manager UI; posted GRNs have no cancellation control.
 - Added the RPC grant/revoke alongside the other authenticated-only operational RPCs.
 
+## Stock-out implementation and staging verification
+- Added `supabase/drafts/fz_pos_inventory_rpcs.sql` with manager/admin-only `pos_record_stock_out`.
+- The RPC locks the product, protects reserved quantity, rejects dropshipping products, consumes unreserved FIFO receipt layers first, then legacy/unaged stock, and atomically writes `pos_stock_outs` plus an append-only inventory movement.
+- Added a standalone responsive Stock Out workspace with manager/admin sign-in, live product availability, reason/notes, confirmation, recent history and RPC-only posting. No client-side stock writes.
+- Staging tests passed: FIFO + legacy consumption (10 units removed = 9 FIFO + 1 legacy), quantity 16→6, reserved remains 2; stock-out beyond available stock rejected; cashier denied. This is disposable staging data only.
+- Added Playwright coverage for the Stock Out UI and expanded CI to syntax-check POS JavaScript and run all `*.browser.test.cjs` tests.
+
 ## Execution record — 2026-12-15
 
 Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvbgvoau, ap-south-1). This is a schema-compatible test harness based on the existing FZ Cart product/supplier/inventory columns and auth role function. No production records were copied. Production schema was checked read-only before and after; POS columns/tables remain absent there.
