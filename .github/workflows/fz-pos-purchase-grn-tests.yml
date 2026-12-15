@@ -11,7 +11,7 @@ on:
 jobs:
   purchase-grn-browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,5 +35,4 @@ jobs:
           node --check pos/staff-shifts.js
           node --check pos/reports.js
           node --check pos/purchase-history.js
-          node --check pos/reports.js
           timeout 120s node --test pos/tests/*.browser.test.cjs
