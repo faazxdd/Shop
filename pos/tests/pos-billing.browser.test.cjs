@@ -26,11 +26,12 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   await page.locator('#pb-open-shift').click();
   await page.locator('#pb-search').fill('12345');
   await page.locator('#pb-search').press('Enter');
-  await page.getByText('Test POS Item × 1',{exact:true}).waitFor();
+  await page.locator('#pb-cart tbody').getByText('Test POS Item',{exact:true}).waitFor();
+  assert.equal(await page.locator('#pb-cart input[data-qty="p1"]').inputValue(),'1');
   await page.locator('#pb-cash').fill('12');
   await page.locator('#pb-checkout').click();
   await page.getByText('RECEIPT #44',{exact:true}).waitFor();
-  await page.getByText('Test POS Item × 1').waitFor();
+  await page.locator('#pb-receipt').getByText('Test POS Item × 1',{exact:true}).waitFor();
   const sale=await page.evaluate(()=>window.__db.calls.find(x=>x.name==='pos_complete_sale'));
   assert.equal(sale.args.p_register_session_id,'session-1');
   assert.equal(sale.args.p_items[0].quantity,1);
