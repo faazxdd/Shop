@@ -1,2 +1,5 @@
 [functions.review-photo-upload]
 verify_jwt = false
+
+[functions.pos-staff-admin]
+verify_jwt = true
