@@ -11,8 +11,7 @@ function applyRoleNav(){const cashierPages=["Dashboard","POS Billing","Sales Ret
 async function boot(){try{const sr=await sb.auth.getSession(),session=sr.data.session;if(!session){await login();return;}currentUser=session.user;
  const p=await data(sb.from("profiles").select("role").eq("id",session.user.id).maybeSingle());
  const s=await data(sb.from("pos_staff").select("staff_role,active").eq("user_id",session.user.id).maybeSingle());
- if(!(p&&p.role==="admin")&&!(s&&s.active&&["manager","cashier"].includes(s.staff_role))){await sb.auth.signOut();await login("This account is not assigned to FZ POS.");return;}
- currentRole=p&&p.role==="admin"?"Admin":s.staff_role==="manager"?"Manager":"Cashier";
+ if(p&&p.role==="admin"){currentRole="Admin";}else if(s&&s.active&&s.staff_role==="cashier"){location.replace("pos-billing.html");return;}else{await sb.auth.signOut();await login("Admin Inventory access is restricted to the Admin account. Cashiers must use Billing POS.");return;}
  applyRoleNav();
  const badge=document.querySelector(".preview");if(badge)badge.textContent=currentRole.toUpperCase()+" · LIVE DATA";
  await page("Dashboard");
