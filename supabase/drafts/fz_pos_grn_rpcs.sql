@@ -81,6 +81,9 @@ begin
     if v_existing.status not in ('draft') then
       raise exception 'Only draft invoices can be edited';
     end if;
+    if exists (select 1 from public.purchase_grns g where g.purchase_invoice_id=p_invoice_id) then
+      raise exception 'Invoice cannot be edited after a GRN has been created';
+    end if;
     v_invoice_id := p_invoice_id;
   else
     insert into public.purchase_invoices
