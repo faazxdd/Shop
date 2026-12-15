@@ -321,6 +321,9 @@ begin
   v_grand_total:=round(v_grand_total,2);
   if v_grand_total<=0 then raise exception 'Sale total must be greater than zero'; end if;
 
+  if exists(select 1 from jsonb_array_elements(p_payments) x(value) group by x.value->>'payment_method' having count(*)>1) then
+    raise exception 'Use one payment row per payment method';
+  end if;
   for v_payment in select value from jsonb_array_elements(p_payments)
   loop
     if jsonb_typeof(v_payment)<>'object' then raise exception 'Invalid payment row'; end if;
