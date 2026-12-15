@@ -8,6 +8,9 @@ on:
       - 'pos/**'
       - 'supabase/drafts/**'
       - '.github/workflows/fz-pos-purchase-grn-tests.yml'
+concurrency:
+  group: fz-pos-browser-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 jobs:
   purchase-grn-browser:
     runs-on: ubuntu-latest
