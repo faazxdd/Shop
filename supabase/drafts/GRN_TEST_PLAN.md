@@ -39,9 +39,14 @@ Status: **Partially executed in isolated staging**. See the execution record bel
 ## Current limitations / decisions
 - Invoice discounts, credit notes, freight and invoice-level rounding are not modelled yet; current invoice total must equal sum of line subtotal plus line VAT.
 - The current workflow allows one open GRN per invoice at a time, but supports sequential partial deliveries.
-- Cancelling a draft GRN needs a dedicated audited RPC; do not delete GRN rows directly.
+- Draft/verified GRN cancellation is now handled by `pos_cancel_grn`; it requires a reason, preserves lines and audit history, and never changes stock. Posted GRNs remain immutable. Staging verification of this new RPC is pending.
 - Purchase returns/reversals, supplier payments, FIFO consumption on sales, and frontend wiring remain separate phases.
 - Legacy stock without receipt layers must display as Legacy / Unaged.
+
+## Follow-up implementation
+- Added `pos_cancel_grn(p_grn_id, p_reason)` as a manager/admin-only RPC. It locks the GRN and invoice, permits only draft/verified GRNs, requires a reason, marks the GRN cancelled, and appends an immutable invoice event. It does not touch product quantity, reservations, movements or batches.
+- Added the cancellation action to the Purchase & GRN manager UI; posted GRNs have no cancellation control.
+- Added the RPC grant/revoke alongside the other authenticated-only operational RPCs.
 
 ## Execution record — 2026-12-15
 
