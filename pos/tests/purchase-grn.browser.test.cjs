@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -54,26 +53,22 @@ const mock = String.raw`
     }
   };
 })();`;
-let server;
 test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},async t=>{
-  server=http.createServer((req,res)=>{
-    const url=new URL(req.url,'http://127.0.0.1');
-    if(url.pathname==='/supabase.js'){res.writeHead(200,{'content-type':'application/javascript'});res.end('const sb = window.__mockSb;');return;}
-    if(url.pathname==='/vendor/supabase-2.110.1.js'){res.writeHead(200,{'content-type':'application/javascript'});res.end('/* Supabase SDK stubbed for isolated UI test */');return;}
-    const file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
-    if(!file.startsWith(root+path.sep)&&file!==root){res.writeHead(403);res.end();return;}
-    fs.readFile(file,(err,buf)=>{if(err){res.writeHead(404);res.end('Not found');return;}const ext=path.extname(file);res.writeHead(200,{'content-type':ext==='.css'?'text/css':ext==='.js'?'application/javascript':'text/html'});res.end(buf);});
-  });
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const port=server.address().port;
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
     const page=await browser.newPage({viewport:{width:1440,height:1000}});
     page.setDefaultTimeout(8000);page.setDefaultNavigationTimeout(8000);
     page.on('pageerror',e=>console.log('PAGEERROR',e.message));page.on('console',m=>{if(m.type()==='error')console.log('CONSOLE_ERROR',m.text());});
     console.log('BROWSER_TEST: initial page');
-    await page.addInitScript({content:mock});
-    await page.goto('http://127.0.0.1:'+port+'/pos/purchase-grn.html');
+    let markup=fs.readFileSync(path.resolve(root,'pos/purchase-grn.html'),'utf8');
+    const baseCss=fs.readFileSync(path.resolve(root,'pos/pos.css'),'utf8');
+    const moduleCss=fs.readFileSync(path.resolve(root,'pos/purchase-grn.css'),'utf8');
+    const appJs=fs.readFileSync(path.resolve(root,'pos/purchase-grn.js'),'utf8');
+    markup=markup.replace('<link rel="stylesheet" href="pos.css">','<style>'+baseCss+'</style>');
+    markup=markup.replace('<link rel="stylesheet" href="purchase-grn.css">','<style>'+moduleCss+'</style>');
+    markup=markup.replace('<script src="../vendor/supabase-2.110.1.js"></script><script src="../supabase.js"></script><script src="purchase-grn.js"></script>','<script>'+mock+'</script><script>const sb=window.__mockSb;</script><script>'+appJs+'</script>');
+    await page.setContent(markup);
+    console.log('BROWSER_TEST: page rendered');
     await page.locator('#pi-supplier').waitFor();
     assert.match(await page.locator('h2').first().innerText(),/Purchase & GRN/);
     await page.locator('#pi-supplier').selectOption('supplier-1');
@@ -114,5 +109,5 @@ test('Purchase & GRN browser workflow and responsive layouts',{timeout:120000},a
       await page.setViewportSize({width:1440,height:900});await page.reload();await page.locator('#pi-supplier').waitFor();
       assert.equal(await page.locator('#pi-save').isVisible(),true);
     });
-  }finally{await browser.close();server.closeAllConnections();server.close();}
+  }finally{await browser.close();}
 });
