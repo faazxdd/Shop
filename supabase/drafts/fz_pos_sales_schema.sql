@@ -42,24 +42,49 @@ using (
   or exists(select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role in ('manager','cashier'))
 );
 
+-- Replace separate admin and cashier policies with one role-aware read policy per table.
+drop policy if exists pos_register_sessions_admin_read on public.pos_register_sessions;
 drop policy if exists pos_register_sessions_cashier_self_read on public.pos_register_sessions;
-create policy pos_register_sessions_cashier_self_read on public.pos_register_sessions
+drop policy if exists pos_register_sessions_pos_read on public.pos_register_sessions;
+create policy pos_register_sessions_pos_read on public.pos_register_sessions
 for select to authenticated
-using (cashier_id=(select auth.uid()));
+using (
+  (select public.is_admin())
+  or exists(select 1 from public.pos_staff ps where ps.user_id=(select auth.uid()) and ps.active and ps.staff_role='manager')
+  or cashier_id=(select auth.uid())
+);
 
+drop policy if exists pos_sales_admin_read on public.pos_sales;
 drop policy if exists pos_sales_cashier_self_read on public.pos_sales;
-create policy pos_sales_cashier_self_read on public.pos_sales
+drop policy if exists pos_sales_pos_read on public.pos_sales;
+create policy pos_sales_pos_read on public.pos_sales
 for select to authenticated
-using (cashier_id=(select auth.uid()));
+using (
+  (select public.is_admin())
+  or exists(select 1 from public.pos_staff ps where ps.user_id=(select auth.uid()) and ps.active and ps.staff_role='manager')
+  or cashier_id=(select auth.uid())
+);
 
+drop policy if exists pos_sale_items_admin_read on public.pos_sale_items;
 drop policy if exists pos_sale_items_cashier_self_read on public.pos_sale_items;
-create policy pos_sale_items_cashier_self_read on public.pos_sale_items
+drop policy if exists pos_sale_items_pos_read on public.pos_sale_items;
+create policy pos_sale_items_pos_read on public.pos_sale_items
 for select to authenticated
-using (exists(select 1 from public.pos_sales s where s.id=sale_id and s.cashier_id=(select auth.uid())));
+using (
+  (select public.is_admin())
+  or exists(select 1 from public.pos_staff ps where ps.user_id=(select auth.uid()) and ps.active and ps.staff_role='manager')
+  or exists(select 1 from public.pos_sales s where s.id=sale_id and s.cashier_id=(select auth.uid()))
+);
 
+drop policy if exists pos_payments_admin_read on public.pos_payments;
 drop policy if exists pos_payments_cashier_self_read on public.pos_payments;
-create policy pos_payments_cashier_self_read on public.pos_payments
+drop policy if exists pos_payments_pos_read on public.pos_payments;
+create policy pos_payments_pos_read on public.pos_payments
 for select to authenticated
-using (exists(select 1 from public.pos_sales s where s.id=sale_id and s.cashier_id=(select auth.uid())));
+using (
+  (select public.is_admin())
+  or exists(select 1 from public.pos_staff ps where ps.user_id=(select auth.uid()) and ps.active and ps.staff_role='manager')
+  or exists(select 1 from public.pos_sales s where s.id=sale_id and s.cashier_id=(select auth.uid()))
+);
 
 commit;
