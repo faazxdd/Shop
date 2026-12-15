@@ -22,7 +22,7 @@ async function boot(){
   var sr=await sb.auth.getSession(),session=sr.data.session;if(!session){login();return;}state.user=session.user;
   var pair=await Promise.all([sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle(),sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle()]);
   var admin=pair[0].data&&pair[0].data.role==='admin',manager=pair[1].data&&pair[1].data.active&&pair[1].data.staff_role==='manager';
-  if(!admin&&!manager){await sb.auth.signOut();login();$('#pos-login-error').textContent='This account is not authorized for purchasing management.';return;}
+  if(!admin){await sb.auth.signOut();login();$('#pos-login-error').textContent='Only the Admin account can access Inventory and GRN.';return;}
   state.role=admin?'Admin':'Manager';await masters();shell();
  }catch(err){view.innerHTML='<div class="pos-login"><div class="pos-login-card"><h2>FZ POS setup is not ready</h2><p class="pos-muted">'+esc(err.message||'Could not load permissions')+'</p><p class="pos-error">The draft database schema and RPCs must be installed and tested in staging first. This page has not changed stock.</p><button class="pos-btn pos-btn-light" onclick="location.reload()">Retry</button></div></div>';}
 }
