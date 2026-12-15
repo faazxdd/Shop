@@ -123,13 +123,12 @@ begin
       'expected_cash',v_session.expected_cash,'counted_cash',v_session.closing_cash,
       'cash_difference',v_session.cash_difference,'already_closed',true);
   end if;
-  select round(v_session.opening_cash+coalesce(sum(p.amount),0),2)
-    into v_expected
-    from public.pos_payments p
-    join public.pos_sales s on s.id=p.sale_id
-   where s.register_session_id=p_session_id
-     and s.status='completed'
-     and p.payment_method='cash';
+  select round(v_session.opening_cash
+    +coalesce((select sum(p.amount) from public.pos_payments p join public.pos_sales s on s.id=p.sale_id
+                where s.register_session_id=p_session_id and s.status='completed' and p.payment_method='cash'),0)
+    -coalesce((select sum(r.amount) from public.pos_refunds r join public.pos_sales s on s.id=r.sale_id
+                where s.register_session_id=p_session_id and r.refund_method='cash'),0),2)
+    into v_expected;
   v_difference:=round(p_counted_cash-v_expected,2);
   update public.pos_register_sessions
      set closing_cash=round(p_counted_cash,2),expected_cash=v_expected,
@@ -162,6 +161,9 @@ declare
   v_item jsonb;
   v_line jsonb;
   v_batch record;
+  v_allocation jsonb;
+  v_allocations jsonb;
+  v_sale_item_id uuid;
   v_prepared jsonb := '[]'::jsonb;
   v_final_lines jsonb := '[]'::jsonb;
   v_line_count integer := 0;
@@ -354,6 +356,7 @@ begin
     v_remaining:=v_fifo_to_consume;
     v_batch_units:=0;
     v_cost_total:=0;
+    v_allocations:='[]'::jsonb;
     for v_batch in
       select id,remaining_quantity,unit_cost
         from public.inventory_batches
@@ -369,11 +372,15 @@ begin
       v_remaining:=v_remaining-v_take;
       v_batch_units:=v_batch_units+v_take;
       v_cost_total:=v_cost_total+v_take*v_batch.unit_cost;
+      v_allocations:=v_allocations||jsonb_build_array(jsonb_build_object('batch_id',v_batch.id,'quantity',v_take,'unit_cost',v_batch.unit_cost,'source','fifo'));
     end loop;
     if v_remaining<>0 then raise exception 'FIFO batch allocation failed'; end if;
     v_legacy_units:=v_qty-v_batch_units;
     if v_legacy_units>v_legacy_available then raise exception 'Legacy stock allocation failed'; end if;
     v_cost_total:=v_cost_total+v_legacy_units*v_product.purchase_price;
+    if v_legacy_units>0 then
+      v_allocations:=v_allocations||jsonb_build_array(jsonb_build_object('batch_id',null,'quantity',v_legacy_units,'unit_cost',v_product.purchase_price,'source','legacy'));
+    end if;
     v_cost_snapshot:=round(v_cost_total/v_qty,2);
     v_new_qty:=v_product.quantity::bigint-v_qty;
     perform pg_catalog.set_config('app.inventory_op','on',true);
@@ -390,7 +397,14 @@ begin
       (v_sale_id,v_product.id,v_product.name,v_product.barcode,v_qty,
        (v_line->>'unit_price')::numeric,v_cost_snapshot,
        (v_line->>'discount_amount')::numeric,(v_line->>'vat_rate_snapshot')::numeric,
-       (v_line->>'vat_amount')::numeric,(v_line->>'line_total')::numeric);
+       (v_line->>'vat_amount')::numeric,(v_line->>'line_total')::numeric)
+    returning id into v_sale_item_id;
+    for v_allocation in select value from jsonb_array_elements(v_allocations)
+    loop
+      insert into public.pos_sale_item_batches(sale_item_id,batch_id,quantity,unit_cost,source)
+      values(v_sale_item_id,nullif(v_allocation->>'batch_id','')::uuid,
+        (v_allocation->>'quantity')::integer,(v_allocation->>'unit_cost')::numeric,v_allocation->>'source');
+    end loop;
   end loop;
 
   for v_payment in select value from jsonb_array_elements(p_payments)
