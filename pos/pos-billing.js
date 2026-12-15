@@ -36,13 +36,21 @@ async function searchProducts(){try{var q=$('#pb-search').value.trim();var rows=
 function addFromResults(e){var b=e.target.closest('[data-add]');if(!b)return;var p=state.products.find(function(x){return x.id===b.dataset.add;});if(p)addProduct(p);}
 function addProduct(p){if(!state.session){message('Open a register shift before billing.','error');return;}var line=state.cart.find(function(x){return x.id===p.id;});if(line){if(line.quantity+1>p.available_quantity){message('Quantity exceeds available stock.','error');return;}line.quantity++;}else state.cart.push({id:p.id,name:p.name,sku:p.sku,barcode:p.barcode,price:Number(p.selling_price),available:Number(p.available_quantity),quantity:1});state.idempotencyKey=null;renderCart();}
 function cartAction(e){var remove=e.target.closest('[data-remove]');if(remove){state.cart=state.cart.filter(function(x){return x.id!==remove.dataset.remove;});state.idempotencyKey=null;renderCart();return;}var qty=e.target.closest('[data-qty]');if(qty){var l=state.cart.find(function(x){return x.id===qty.dataset.qty;}),n=Number(qty.value);if(!l)return;if(!Number.isInteger(n)||n<1||n>l.available){qty.value=l.quantity;message('Quantity must be within available stock.','error');return;}l.quantity=n;state.idempotencyKey=null;renderCart();}}
+function round2(n){return Math.round((n+Number.EPSILON)*100)/100;}
 function totals(){
- var subtotal=state.cart.reduce(function(s,x){return s+x.price*x.quantity;},0),discount=Number($('#pb-discount')&&$('#pb-discount').value||0);if(!Number.isFinite(discount)||discount<0)discount=0;if(discount>subtotal)discount=subtotal;
- var taxable=subtotal-discount,vat=0,rate=Number(state.settings.vat_rate||0);
- if(state.settings.vat_enabled){vat=state.settings.prices_include_vat?taxable*rate/(100+rate):taxable*rate/100;}
- vat=Math.round((vat+Number.EPSILON)*100)/100;
- var grand=state.settings.vat_enabled&&!state.settings.prices_include_vat?taxable+vat:taxable;
- grand=Math.round((grand+Number.EPSILON)*100)/100;
+ var lines=state.cart.slice().sort(function(a,b){return a.id.localeCompare(b.id);});
+ var subtotal=round2(lines.reduce(function(s,x){return s+round2(x.price*x.quantity);},0));
+ var discount=Number($('#pb-discount')&&$('#pb-discount').value||0);if(!Number.isFinite(discount)||discount<0)discount=0;discount=round2(Math.min(discount,subtotal));
+ var rate=Number(state.settings.vat_rate||0),allocated=0,vat=0,grand=0;
+ lines.forEach(function(x,i){
+  var lineSubtotal=round2(x.price*x.quantity),lineDiscount=0;
+  if(subtotal>0){lineDiscount=i===lines.length-1?round2(discount-allocated):Math.min(round2(discount-allocated),round2(discount*lineSubtotal/subtotal));}
+  allocated=round2(allocated+lineDiscount);
+  var taxable=round2(lineSubtotal-lineDiscount),lineVat=0;
+  if(state.settings.vat_enabled){lineVat=state.settings.prices_include_vat?round2(taxable*rate/(100+rate)):round2(taxable*rate/100);}
+  vat=round2(vat+lineVat);
+  grand=round2(grand+(state.settings.vat_enabled&&!state.settings.prices_include_vat?taxable+lineVat:taxable));
+ });
  return {subtotal:subtotal,discount:discount,vat:vat,grand:grand};
 }
 function renderCart(){
