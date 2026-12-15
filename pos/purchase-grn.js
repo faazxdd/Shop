@@ -48,7 +48,7 @@ function invoiceForm(){
 async function loadLines(){
  try{var rows=await data(sb.from('purchase_invoice_lines').select('id,product_id,product_name_snapshot,barcode_snapshot,quantity_ordered,quantity_received,unit_cost,vat_rate').eq('invoice_id',state.invoiceId).order('created_at'));state.lines=rows.map(function(x){return {id:x.id,product_id:x.product_id,name:x.product_name_snapshot,barcode:x.barcode_snapshot,qty:x.quantity_ordered,cost:Number(x.unit_cost),vat:Number(x.vat_rate),received:Number(x.quantity_received)};});renderLines();}catch(e){message(e.message,'error');}
 }
-function findProduct(v){var q=String(v||'').trim().toLowerCase();return state.products.find(function(p){return [p.barcode,p.sku,p.name].some(function(x){return String(x||'').toLowerCase()===q;});})||state.products.find(function(p){return [p.barcode,p.sku,p.name].some(function(x){return String(x||'').toLowerCase().indexOf(q)>=0;});});}
+function findProduct(v){var q=String(v||'').trim().toLowerCase();if(!q)return null;return state.products.find(function(p){return [p.barcode,p.sku,p.name].some(function(x){return String(x||'').toLowerCase()===q;});})||state.products.find(function(p){return [p.barcode,p.sku,p.name].some(function(x){return String(x||'').toLowerCase().indexOf(q)>=0;});});}
 function addLine(){
  var p=findProduct($('#pi-product').value);if(!p){message('Product not found. Register it first in Product Register.','error');return;}
  var qty=Number($('#pi-qty').value),cost=Number($('#pi-cost').value===''?p.purchase_price:$('#pi-cost').value),vat=Number($('#pi-vat').value);
