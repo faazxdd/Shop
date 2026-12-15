@@ -7,7 +7,7 @@ var state={role:null,data:null},view=$('#view');
 async function data(q){var r=await q;if(r.error)throw r.error;return r.data;}
 async function call(n,a){return data(sb.rpc(n,a));}
 function message(t,k){var e=$('#rp-message');if(e){e.className='rp-msg '+(k||'');e.textContent=t;e.hidden=false;}}
-function iso(d){return d.toISOString().slice(0,10);}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 async function boot(){try{var sr=await sb.auth.getSession(),session=sr.data.session;if(!session){login();return;}
  var p=await data(sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle());
  var s=await data(sb.from('pos_staff').select('staff_role,active').eq('user_id',session.user.id).maybeSingle());
