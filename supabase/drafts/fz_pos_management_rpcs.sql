@@ -18,7 +18,7 @@ begin
  from public.suppliers s
  left join lateral(select sum(pi.invoice_total) total from public.purchase_invoices pi where pi.supplier_id=s.id and pi.status='posted') i on true
  left join lateral(select sum(case when e.entry_type='payment' then e.amount else -e.amount end) total from public.supplier_payment_entries e where e.supplier_id=s.id) p on true
- where s.active or s.id in (select pi2.supplier_id from public.purchase_invoices pi2)
+ where s.active or s.opening_balance>0 or exists(select 1 from public.purchase_invoices pi2 where pi2.supplier_id=s.id) or exists(select 1 from public.supplier_payment_entries pe where pe.supplier_id=s.id)
  order by s.name;
 end;
 $fn$;
