@@ -57,6 +57,10 @@ create unique index if not exists purchase_invoices_supplier_normalized_number_u
   )
   where status <> 'cancelled';
 
+alter table public.purchase_invoice_events drop constraint if exists purchase_invoice_events_event_type_check;
+alter table public.purchase_invoice_events add constraint purchase_invoice_events_event_type_check
+  check (event_type in ('created','edited','grn_created','grn_verified','grn_posted','cancelled','grn_reversed'));
+
 create index if not exists purchase_grns_invoice_idx
   on public.purchase_grns(purchase_invoice_id,created_at);
 create index if not exists purchase_grn_lines_invoice_line_idx
