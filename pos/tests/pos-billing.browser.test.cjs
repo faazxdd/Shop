@@ -10,7 +10,7 @@ const mock=String.raw`
  const db={calls:[],session:null,product:{id:'p1',name:'Test POS Item',sku:'T-001',barcode:'12345',selling_price:10.25,quantity:8,reserved_quantity:2,available_quantity:6}};
  function query(table){let filters=[],limit=null;const rows=()=>{let a=table==='profiles'?[{id:'admin-test',role:'admin'}]:table==='pos_staff'?[]:table==='pos_register_sessions'?(db.session?[db.session]:[]):[];filters.forEach(([k,v])=>a=a.filter(x=>x[k]===v));if(limit!=null)a=a.slice(0,limit);return a;};return {select(){return this;},eq(k,v){filters.push([k,v]);return this;},order(){return this;},limit(n){limit=n;return this;},maybeSingle(){return Promise.resolve({data:rows()[0]||null,error:null});},then(ok,bad){return Promise.resolve({data:rows(),error:null}).then(ok,bad);}};}
  window.__db=db;
- window.__sb={auth:{getSession:async()=>({data:{session:{user:{id:'admin-test',email:'admin@test.invalid'}}},error:null}),signOut:async()=>({error:null}),signInWithPassword:async()=>({error:null})},from:query,rpc:async(name,args)=>{db.calls.push({name,args});if(name==='pos_get_settings')return {data:{vat_enabled:false,vat_rate:null,prices_include_vat:false,cashier_max_discount_percent:0,receipt_footer:'Test receipt footer'},error:null};if(name==='pos_open_register_session'){db.session={id:'session-1',cashier_id:'admin-test',opening_cash:100,opened_at:new Date().toISOString(),status:'open'};return {data:{session_id:'session-1',opening_cash:100,status:'open'},error:null};}if(name==='pos_search_products')return {data:[db.product],error:null};if(name==='pos_complete_sale')return {data:{sale_id:'sale-1',receipt_number:44,subtotal:10.25,discount_total:0,vat_total:0,grand_total:10.25,change_due:1.75,status:'completed',idempotent_replay:false},error:null};if(name==='pos_close_register_session'){db.session=null;return {data:{session_id:'session-1',status:'closed',expected_cash:110.25,counted_cash:110.25,cash_difference:0},error:null};}return {data:{},error:null};}};
+ window.__sb={auth:{getSession:async()=>({data:{session:{user:{id:'admin-test',email:'admin@test.invalid'}}},error:null}),signOut:async()=>({error:null}),signInWithPassword:async()=>({error:null})},from:query,rpc:async(name,args)=>{db.calls.push({name,args});if(name==='pos_get_settings')return {data:{vat_enabled:false,vat_rate:null,prices_include_vat:false,cashier_max_discount_percent:0,receipt_footer:'Test receipt footer'},error:null};if(name==='pos_admin_pin_authorize')return {data:{ok:true,admin_user_id:'admin-test'},error:null};if(name==='pos_hold_bill')return {data:{ok:true,held_bill_id:'held-1'},error:null};if(name==='pos_list_held_bills')return {data:[],error:null};if(name==='pos_open_register_session'){db.session={id:'session-1',cashier_id:'admin-test',opening_cash:100,opened_at:new Date().toISOString(),status:'open'};return {data:{session_id:'session-1',opening_cash:100,status:'open'},error:null};}if(name==='pos_search_products')return {data:[db.product],error:null};if(name==='pos_complete_sale')return {data:{sale_id:'sale-1',receipt_number:44,subtotal:10.25,discount_total:0,vat_total:0,grand_total:10.25,change_due:1.75,status:'completed',idempotent_replay:false},error:null};if(name==='pos_close_register_session'){db.session=null;return {data:{session_id:'session-1',status:'closed',expected_cash:110.25,counted_cash:110.25,cash_difference:0},error:null};}return {data:{},error:null};}};
 })();`;
 test('POS Billing opens shift, sells with split-safe RPC and prints item receipt',{timeout:120000},async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -28,6 +28,15 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   await page.locator('#pb-search').press('Enter');
   await page.locator('#pb-cart tbody').getByText('Test POS Item',{exact:true}).waitFor();
   assert.equal(await page.locator('#pb-cart input[data-qty="p1"]').inputValue(),'1');
+  page.once('dialog',d=>d.accept('1234'));
+  await page.locator('#pb-cart [data-remove="p1"]').click();
+  await page.locator('#pb-cart tbody').getByText('Cart is empty.').waitFor();
+  await page.locator('#pb-search').fill('12345');await page.locator('#pb-search').press('Enter');
+  page.once('dialog',d=>d.accept('1234'));
+  await page.locator('#pb-hold').click();
+  assert.equal((await page.evaluate(()=>window.__db.calls.find(x=>x.name==='pos_hold_bill').args.p_admin_pin)),'1234');
+  await page.locator('#pb-search').fill('12345');await page.locator('#pb-search').press('Enter');
+  await page.locator('#pb-cart tbody').getByText('Test POS Item',{exact:true}).waitFor();
   await page.locator('#pb-cash').fill('12');
   await page.locator('#pb-checkout').click();
   await page.getByText('RECEIPT #44',{exact:true}).waitFor();
