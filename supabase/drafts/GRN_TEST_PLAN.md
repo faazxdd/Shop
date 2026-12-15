@@ -134,6 +134,7 @@ Environment: isolated free-tier Supabase project FZ POS Staging (tvxowtexxhhlzvb
 ## Additional completion record — staging replay and accounting
 - Replayed all 12 draft SQL files in the documented order against the isolated FZ POS Staging project. Every script completed successfully on the existing schema-compatible harness.
 - Added GRN-to-FIFO-batch provenance. Posted-GRN reversal now refuses if any unit has been consumed/adjusted or if another GRN for the same invoice remains posted. Staging posted one test GRN and reversed it successfully; product stock, batch remaining quantity, invoice received quantity, movement and audit event were updated atomically.
+- Simultaneous GRN posting test: two concurrent RPC calls attempted to post the same verified GRN. Exactly one succeeded and created one receipt batch/stock movement; the other was rejected with `GRN already posted`.
 - Staging cancelled a second draft GRN with a reason; status changed to cancelled and stock stayed unchanged.
 - Added supplier payment/reversal entries with append-only trigger. Staging recorded and reversed supplier payments; net payments returned to zero and outstanding balance returned to posted purchases plus opening balance.
 - Added UAE-local date boundaries for reports and movement filters. Reports include recent receipts/voids, low-stock count, 90+ day FIFO units and legacy/unaged units.
