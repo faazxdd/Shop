@@ -36,8 +36,8 @@ begin
     into v_grand,v_vat,v_discounts,v_count
     from public.pos_sales s
    where s.status='completed'
-     and s.created_at>=p_from::timestamptz
-     and s.created_at<(p_to+1)::timestamptz;
+     and s.created_at>=(p_from::timestamp at time zone 'Asia/Dubai')
+     and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai');
 
   select coalesce(sum(i.line_total-i.vat_amount),0),
          coalesce(sum(i.unit_cost_snapshot*i.quantity),0)
@@ -45,8 +45,8 @@ begin
     from public.pos_sale_items i
     join public.pos_sales s on s.id=i.sale_id
    where s.status='completed'
-     and s.created_at>=p_from::timestamptz
-     and s.created_at<(p_to+1)::timestamptz;
+     and s.created_at>=(p_from::timestamp at time zone 'Asia/Dubai')
+     and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai');
 
   v_gp:=v_net-v_cogs;
   if v_net<>0 then v_margin:=round(v_gp/v_net*100,2); end if;
@@ -56,7 +56,8 @@ begin
 
   with batch_totals as (
     select product_id,sum(remaining_quantity)::bigint as batch_qty,
-           sum(remaining_quantity*unit_cost)::numeric(14,2) as batch_value
+           sum(remaining_quantity*unit_cost)::numeric(14,2) as batch_value,
+           sum(remaining_quantity) filter(where grn_posted_at<now()-interval '90 days')::bigint as aged_90_plus
       from public.inventory_batches where remaining_quantity>0 group by product_id
   )
   select jsonb_build_object(
@@ -64,7 +65,10 @@ begin
     'reserved_units',coalesce(sum(p.reserved_quantity),0),
     'available_units',coalesce(sum(greatest(0,p.quantity-p.reserved_quantity)),0),
     'valuation',round(coalesce(sum(coalesce(b.batch_value,0)+
-      greatest(0,p.quantity-coalesce(b.batch_qty,0))*p.purchase_price),0),2)
+      greatest(0,p.quantity-coalesce(b.batch_qty,0))*p.purchase_price),0),2),
+    'low_stock_products',count(*) filter(where p.quantity<=p.min_stock_alert),
+    'aging_90_plus_units',coalesce(sum(b.aged_90_plus),0),
+    'legacy_unaged_units',coalesce(sum(greatest(0,p.quantity-coalesce(b.batch_qty,0))),0)
   )
   into v_inventory
   from public.products p
@@ -75,8 +79,8 @@ begin
     into v_purchases
     from public.purchase_invoices i
    where i.status='posted'
-     and i.posted_at>=p_from::timestamptz
-     and i.posted_at<(p_to+1)::timestamptz;
+     and i.posted_at>=(p_from::timestamp at time zone 'Asia/Dubai')
+     and i.posted_at<((p_to+1)::timestamp at time zone 'Asia/Dubai');
 
   select coalesce(jsonb_agg(jsonb_build_object('product_name',x.product_name,'units',x.units,
       'net_sales',x.net_sales,'gp',x.gp) order by x.net_sales desc),'[]'::jsonb)
@@ -88,8 +92,8 @@ begin
         from public.pos_sale_items i
         join public.pos_sales s on s.id=i.sale_id
        where s.status='completed'
-         and s.created_at>=p_from::timestamptz
-         and s.created_at<(p_to+1)::timestamptz
+         and s.created_at>=(p_from::timestamp at time zone 'Asia/Dubai')
+         and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
        group by i.product_name_snapshot
        order by sum(i.line_total-i.vat_amount) desc
        limit 20
@@ -105,8 +109,8 @@ begin
         from public.pos_sales s
         join public.pos_sale_items i on i.sale_id=s.id
        where s.status='completed'
-         and s.created_at>=p_from::timestamptz
-         and s.created_at<(p_to+1)::timestamptz
+         and s.created_at>=(p_from::timestamp at time zone 'Asia/Dubai')
+         and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
        group by s.created_at::date
     ) d;
 
@@ -118,8 +122,8 @@ begin
           sum(i.line_total-i.vat_amount)*100,2) else 0 end as margin_percent
       from public.pos_sales s
       left join public.pos_sale_items i on i.sale_id=s.id
-     where s.created_at>=p_from::timestamptz
-       and s.created_at<(p_to+1)::timestamptz
+     where s.created_at>=(p_from::timestamp at time zone 'Asia/Dubai')
+       and s.created_at<((p_to+1)::timestamp at time zone 'Asia/Dubai')
        and s.status in ('completed','voided','partially_returned','returned')
      group by s.id
      order by s.created_at desc
