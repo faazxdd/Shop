@@ -191,6 +191,22 @@ begin
   end loop;
 end $$;
 
+-- POS managers may read the catalogue and supplier master for purchasing.
+-- Writes remain restricted to admin-controlled product/supplier workflows and RPCs.
+drop policy if exists products_pos_manager_read on public.products;
+create policy products_pos_manager_read on public.products
+for select to authenticated
+using (
+  exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
+);
+
+drop policy if exists suppliers_pos_manager_read on public.suppliers;
+create policy suppliers_pos_manager_read on public.suppliers
+for select to authenticated
+using (
+  exists (select 1 from public.pos_staff s where s.user_id=(select auth.uid()) and s.active and s.staff_role='manager')
+);
+
 -- Explicitly no INSERT/UPDATE/DELETE policies for client roles on financial/inventory tables.
 -- RPCs for GRN posting, stock out, POS sale, returns, and shift close are a separate reviewed phase.
 
