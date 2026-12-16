@@ -44,7 +44,7 @@ begin
     into v_cash_payments,v_card_payments,v_other_payments
     from public.pos_payments p
     join public.pos_sales s on s.id=p.sale_id
-   where s.register_session_id=p_session_id and s.status<>'voided';
+   where s.register_session_id=p_session_id and s.status in ('completed','voided','partially_returned','returned');
 
   select coalesce(sum(r.amount) filter(where r.refund_method='cash'),0),
          coalesce(sum(r.amount),0)
@@ -55,7 +55,7 @@ begin
 
   v_expected:=round(v_session.opening_cash+v_cash_payments
     -coalesce((select sum(s.change_given) from public.pos_sales s
-       where s.register_session_id=p_session_id and s.status<>'voided'
+       where s.register_session_id=p_session_id and s.status in ('completed','voided','partially_returned','returned')
          and exists(select 1 from public.pos_payments p where p.sale_id=s.id and p.payment_method='cash')),0)
     -v_cash_refunds,2);
 
@@ -103,16 +103,16 @@ begin
     'change_given',coalesce(sum(s.change_given) filter(where s.status<>'voided'),0),
     'units_sold',coalesce((select sum(i.quantity) from public.pos_sale_items i
       join public.pos_sales sx on sx.id=i.sale_id
-      where sx.register_session_id=p_session_id and sx.status<>'voided'),0),
+      where sx.register_session_id=p_session_id and sx.status in ('completed','partially_returned','returned')),0),
     'cash_payments',v_cash_payments,'card_payments',v_card_payments,
     'other_payments',v_other_payments,'refund_total',v_refund_total,
     'cash_refunds',v_cash_refunds,
     'net_collection',coalesce(sum(s.grand_total) filter(where s.status<>'voided'),0)-v_refund_total,
-    'expected_cash',v_expected,
+    'expected_cash',case when v_session.status='closed' then v_session.expected_cash else v_expected end,
     'counted_cash',v_session.closing_cash,
     'cash_difference',v_session.cash_difference,
     'held_bills',(select count(*) from public.pos_held_bills h
-      where h.register_session_id=p_session_id and h.status in ('held','resumed'))
+      where h.register_session_id=p_session_id and h.status='held')
   ) into v_summary
   from public.pos_sales s where s.register_session_id=p_session_id;
 
