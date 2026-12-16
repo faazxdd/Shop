@@ -46,8 +46,11 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   await page.locator('#pb-cart tbody').getByText('Cart is empty.').waitFor();
   await page.locator('#pb-search').fill('12345');await page.locator('#pb-search').press('Enter');
   await page.locator('#pb-hold').click();
-  await page.locator('#pb-pin-value').fill('1234');await page.locator('#pb-pin-form button[type="submit"]').click();
-  assert.equal((await page.evaluate(()=>window.__db.calls.find(x=>x.name==='pos_hold_bill').args.p_admin_pin)),'1234');
+  await page.locator('#pb-held [data-resume="held-1"]').waitFor();
+  const heldCall=await page.evaluate(()=>window.__db.calls.find(x=>x.name==='pos_hold_bill'));
+  assert.ok(heldCall);
+  assert.equal(Object.hasOwn(heldCall.args,'p_admin_pin'),false);
+  assert.equal(await page.locator('.pb-pin-overlay').count(),0);
   await page.locator('#pb-held [data-resume="held-1"]').click();
   await page.locator('#pb-cart tbody').getByText('Test POS Item',{exact:true}).waitFor();
   await page.locator('#pb-cash').fill('12');
