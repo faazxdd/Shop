@@ -190,7 +190,7 @@ begin
     'generated_at',now(),'timezone','Asia/Dubai'
   );
 end;
-$function$
+$function$;
 
 revoke all on function public.pos_get_x_report(uuid) from public,anon; grant execute on function public.pos_get_x_report(uuid) to authenticated;
 commit;
