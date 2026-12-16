@@ -100,3 +100,97 @@ footer{padding:8px 18px;font-size:9px}
 @media(max-width:900px){.pb-layout{grid-template-columns:1fr}.side{padding:0 12px;gap:12px}header{padding:10px 12px}#view{padding:10px 12px}}
 @media(max-width:600px){.side{height:auto;min-height:52px;flex-wrap:wrap;padding:8px 10px;gap:8px}.logo{font-size:17px}#nav{margin-left:auto}.side button{padding:7px 9px;font-size:11px}header{height:auto;min-height:60px;align-items:flex-start;flex-direction:column}.pb-header-actions{justify-content:flex-start;width:100%}.pb-header-actions .pb-btn{padding:7px 8px;font-size:10px}.pb-layout{grid-template-columns:minmax(0,1fr)}.pb-fields{grid-template-columns:1fr 1fr}.pb-fields .wide{grid-column:1/-1}.pb-payments{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1200px){#view{padding:14px 20px}.pb-layout{grid-template-columns:minmax(0,1.55fr) minmax(360px,.85fr)}}
+
+
+/* Counter-terminal presentation: retain the web app and all existing POS actions,
+   but present the cashier screen like a compact shop billing workstation. */
+body{background:#fff;color:#111;font-family:"Segoe UI",Arial,sans-serif;font-size:12px;letter-spacing:0}
+.side{height:48px;min-height:48px;padding:0 14px;border-bottom:1px solid #cfcfcf;background:#f5f5f5;gap:18px}
+.logo{font-size:16px;font-weight:700;letter-spacing:0}
+#nav{height:100%;gap:0}
+.side button{height:100%;padding:0 15px;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:#333;font-size:12px}
+.side button.active{background:#fff;border-bottom-color:#222;color:#111;font-weight:600}
+.side button:hover{background:#ececec;color:#111}
+main{background:#fff}
+header{height:54px;min-height:54px;padding:6px 14px;border-bottom:1px solid #d7d7d7;background:#fff}
+header small{font-size:9px;color:#666;letter-spacing:.04em}
+h1{font-size:15px;font-weight:600;margin:2px 0}
+.pb-header-actions{gap:5px}
+.pb-btn{min-height:29px;padding:5px 10px;border:1px solid #222;border-radius:3px;background:#222;color:#fff;font-size:11px;font-weight:600;box-shadow:none}
+.pb-btn:hover{background:#444;border-color:#444}
+.pb-btn.light{border:1px solid #c8c8c8;border-radius:3px;background:#f7f7f7;color:#222}
+.pb-btn.light:hover{background:#eaeaea}
+#view{padding:9px 10px;max-width:none}
+.pb-layout{grid-template-columns:minmax(300px,.78fr) minmax(0,1.55fr);gap:9px;align-items:stretch}
+.pb-panel{border:1px solid #cfcfcf;border-radius:2px;padding:10px;margin:0 0 9px;box-shadow:none;background:#fff}
+.pb-panel h2{font-size:12px;font-weight:700;margin:0 0 7px;padding-bottom:7px;border-bottom:1px solid #e2e2e2}
+.pb-panel h3{font-size:11px;font-weight:700;margin:10px 0 6px}
+.pb-muted{font-size:10px;color:#666;line-height:1.35}
+.pb-top{align-items:center;gap:8px}
+.pb-search{margin:7px 0;gap:5px}
+.pb-search input,.pb-panel input,.pb-panel select{min-height:30px;padding:5px 8px;border:1px solid #aaa;border-radius:2px;background:#fff;font-family:inherit;font-size:12px}
+.pb-search input{font-size:13px}
+.pb-results{grid-template-columns:1fr;gap:0;border-top:1px solid #ddd}
+.pb-product{min-height:39px;padding:5px 7px;border:0;border-bottom:1px solid #e5e5e5;border-radius:0;transform:none!important}
+.pb-product:hover{background:#f5f5f5;border-color:#ddd}
+.pb-product strong{font-size:11px;font-weight:600}
+.pb-product small{font-size:9px;color:#666}
+.pb-product .pb-btn{min-width:48px}
+.pb-table-wrap{min-height:210px;max-height:46vh;overflow:auto;border:1px solid #ddd}
+#pb-cart{font-size:11px}
+#pb-cart th{position:sticky;top:0;background:#f0f0f0;color:#333;font-size:9px;font-weight:700;letter-spacing:0;border-bottom:1px solid #bbb}
+#pb-cart th,#pb-cart td{padding:8px 7px;border-right:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5}
+#pb-cart td:last-child,#pb-cart th:last-child{border-right:0}
+#pb-cart input{width:52px;min-height:26px;padding:3px 5px;border:1px solid #aaa;border-radius:2px}
+.pb-remove{border:1px solid #bbb;border-radius:2px;background:#f5f5f5;color:#333;padding:3px 8px}
+.pb-total{padding:5px 2px;font-size:11px}
+.pb-grand{margin-top:4px;padding:8px 2px;border-top:1px solid #bbb;font-size:17px;font-weight:700}
+.pb-fields{gap:6px;margin-top:8px}
+.pb-fields label,.pb-payments label{gap:3px;font-size:10px;color:#444}
+.pb-payments{gap:6px}
+.pb-actions{gap:5px;margin-top:9px}
+#pb-checkout{min-width:130px;background:#171717;border-color:#171717}
+#pb-checkout:disabled{opacity:.4}
+#pb-hold,#pb-clear{background:#f5f5f5;border:1px solid #bbb;color:#222}
+#pb-session .pb-panel{padding:7px 9px}
+#pb-held{padding:8px 9px}
+#pb-held .pb-product{display:inline-flex;min-width:210px;border:1px solid #ddd;margin:4px 4px 0 0}
+#pb-receipt{margin-top:10px}
+.pb-receipt{border-radius:2px;box-shadow:none}
+.pb-warning{border:1px solid #d8c49e;border-radius:2px}
+.sr-search{gap:5px}
+.sr-search input,.sr-item input,.sr-item select{min-height:30px;padding:5px 8px;border:1px solid #aaa;border-radius:2px;font-size:12px}
+.sr-table th{background:#f0f0f0;color:#333;font-size:9px}
+.sr-table th,.sr-table td{padding:7px;border-bottom:1px solid #ddd}
+.sr-item{gap:5px}
+footer{padding:5px 10px;border-top:1px solid #ddd;font-size:9px;color:#777}
+@media(min-width:1200px){
+ #view{padding:10px 12px}
+ .pb-layout{grid-template-columns:minmax(280px,.72fr) minmax(0,1.65fr)}
+ .pb-table-wrap{max-height:52vh}
+}
+@media(max-width:900px){
+ .pb-layout{grid-template-columns:minmax(0,1fr)}
+ .pb-results{max-height:220px;overflow:auto}
+ .pb-table-wrap{max-height:38vh}
+}
+@media(max-width:600px){
+ .side{height:auto;min-height:48px;padding:0 7px;gap:6px}
+ .logo{font-size:15px}
+ #nav{margin-left:auto}
+ .side button{height:42px;padding:0 9px;font-size:10px}
+ header{padding:6px 8px;min-height:52px}
+ #view{padding:7px}
+ .pb-header-actions{gap:4px}
+ .pb-header-actions .pb-btn{padding:5px 7px;font-size:9px}
+ .pb-layout{grid-template-columns:minmax(0,1fr)}
+ .pb-panel{padding:8px}
+ .pb-fields{grid-template-columns:1fr 1fr}
+ .pb-payments{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Separate customer-return receipt, with a compact counter-printer layout. */
+.pb-return-receipt{max-width:440px;margin:14px auto 0;padding:14px;border:1px dashed #999;background:#fff;color:#111;font:12px/1.5 Arial,sans-serif}
+.pb-return-receipt h2{text-align:center;font-size:15px;margin:0 0 8px}
+.pb-return-receipt p{margin:6px 0}
+.pb-return-receipt hr{border:0;border-top:1px dashed #aaa;margin:10px 0}
