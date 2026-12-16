@@ -21,7 +21,7 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   html=html.replace('<link rel="stylesheet" href="pos.css">','<style>'+base+'</style>').replace('<link rel="stylesheet" href="pos-billing.css">','<style>'+css+'</style>');
   html=html.replace('<script src="../vendor/supabase-2.110.1.js"></script><script src="../supabase.js"></script><script src="staff-auth.js"></script><script src="pos-billing.js"></script>','<script>'+mock+'</script><script>const sb=window.__sb;</script><script>'+js+'</script>');
   await page.setContent(html,{waitUntil:'domcontentloaded'});
-  assert.deepEqual(await page.locator('#nav button').allTextContents(),['POS Billing','Sales Return']);
+  assert.deepEqual(await page.locator('#nav button').allTextContents(),['Billing','Sales Return']);
   await page.locator('#pb-open-shift').waitFor();
   await page.locator('#pb-opening-cash').fill('100');
   await page.locator('#pb-open-shift').click();
