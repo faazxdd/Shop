@@ -267,3 +267,13 @@ footer{padding:5px 10px;border-top:1px solid #ddd;font-size:9px;color:#777}
 #pb-payments-internal{display:none!important}
 .pb-settle-card [hidden]{display:none!important}
 @media(max-width:480px){.pb-settle-card{padding:15px}.pb-settle-option{min-height:54px}}
+
+
+/* Simple cashier-first layout: keep settlement visible beside the bill total. */
+.pb-primary-actions{display:block;margin:10px 0 12px}
+.pb-primary-actions #pb-checkout{display:block;width:100%;min-height:50px;padding:12px 16px;border:1px solid #111;border-radius:4px;background:#111;color:#fff;font-size:17px;font-weight:800;letter-spacing:.04em}
+.pb-primary-actions #pb-checkout:disabled{opacity:.38;cursor:not-allowed}
+.pb-settle-options{grid-template-columns:1fr 1fr;gap:8px}
+.pb-settle-option{min-height:58px;font-size:17px}
+.pb-search input{flex:1;min-width:0}
+@media(max-width:480px){.pb-settle-options{grid-template-columns:1fr 1fr}.pb-settle-option{min-height:54px;font-size:15px}}
