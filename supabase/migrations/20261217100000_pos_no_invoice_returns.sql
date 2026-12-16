@@ -144,6 +144,11 @@ begin
   select coalesce(sum(r.refund_total) filter(where r.refund_method='cash'),0),coalesce(sum(r.refund_total),0)
    into v_no_invoice_cash_refunds,v_no_invoice_refunds from public.pos_no_invoice_returns r where r.register_session_id=p_session_id;
   v_cash_refunds:=v_cash_refunds+v_no_invoice_cash_refunds; v_refund_total:=v_refund_total+v_no_invoice_refunds;
+  v_expected:=round(v_session.opening_cash+v_cash_payments
+    -coalesce((select sum(s.change_given) from public.pos_sales s
+       where s.register_session_id=p_session_id and s.status in ('completed','voided','partially_returned','returned')
+         and exists(select 1 from public.pos_payments p where p.sale_id=s.id and p.payment_method='cash')),0)
+    -v_cash_refunds,2);
   select coalesce(jsonb_agg(jsonb_build_object('receipt_number',null,'return_receipt_number',r.return_receipt_number,'return_id',r.id,
    'created_at',r.created_at,'refund_method',r.refund_method,'refund_reference',r.refund_reference,'refund_total',r.refund_total,'reason',r.reason,
    'restock',coalesce((select bool_and(i.restocked) from public.pos_no_invoice_return_items i where i.return_id=r.id),false),
