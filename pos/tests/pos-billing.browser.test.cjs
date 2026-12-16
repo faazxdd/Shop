@@ -76,7 +76,7 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   assert.equal(heldDone.args.p_held_bill_id,'held-1');
   assert.equal(sale.args.p_items[0].quantity,1);
   assert.deepEqual(sale.args.p_payments,[{payment_method:'cash',amount:4},{payment_method:'card',amount:6.25}]);
-  await page.locator('#pb-balance').getByText('AED 1.75',{exact:true}).waitFor();
+  await page.locator('#pb-receipt').getByText('Cash + Card',{exact:true}).waitFor();
   await page.locator('#pb-close-shift').click();
   await page.locator('#pb-counted-cash').fill('110.25');
   await page.locator('#pb-confirm-close').click();
