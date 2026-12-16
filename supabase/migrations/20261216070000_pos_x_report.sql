@@ -29,7 +29,7 @@ begin
   select * into v_session
     from public.pos_register_sessions
    where id=p_session_id
-   for share;
+   ;
   if not found then raise exception 'Register shift not found'; end if;
   if v_session.cashier_id<>(select auth.uid()) and not private.pos_can_manage() then
     raise exception 'You can view only your own register shift' using errcode='42501';
