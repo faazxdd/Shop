@@ -118,7 +118,7 @@ async function holdBill(){
    p_discount_total:Number($('#pb-discount').value||0),p_customer_name:$('#pb-customer').value.trim()||null,
    p_customer_phone:$('#pb-phone').value.trim()||null,
    p_tender:{cash:Number($('#pb-cash').value||0),card:Number($('#pb-card').value||0),other:Number($('#pb-other').value||0)}});
-  if(!result.ok)throw Error(result.message||'Admin PIN approval failed.');
+  if(!result.ok)throw Error(result.message||'Could not hold bill.');
   await clearCart(false);$('#pb-customer').value='';$('#pb-phone').value='';await renderHeldBills();
   message('Bill held securely. Reference '+result.held_bill_id+'.','success');
  }catch(e){message(e.message,'error');}
