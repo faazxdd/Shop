@@ -25,6 +25,8 @@ test('Unified Cashier POS handles billing and customer sales returns in one page
   await page.setContent(html,{waitUntil:'domcontentloaded'});
   assert.deepEqual(await page.locator('#nav button').allTextContents(),['Billing','Sales Return']);
   await page.locator('#pb-open-shift').waitFor();
+  await page.locator('#pb-opening-cash').fill('100');
+  await page.locator('#pb-open-shift').click();
   await page.locator('#nav button[data-page="Sales Return"]').click();
   await page.locator('#sr-receipt').waitFor();
   assert.equal(await page.locator('#pb-return-screen').isVisible(),true);
