@@ -19,7 +19,9 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   let html=fs.readFileSync(path.join(root,'pos/pos-billing.html'),'utf8');
   const base=fs.readFileSync(path.join(root,'pos/pos.css'),'utf8'),css=fs.readFileSync(path.join(root,'pos/pos-billing.css'),'utf8'),js=fs.readFileSync(path.join(root,'pos/pos-billing.js'),'utf8');
   html=html.replace('<link rel="stylesheet" href="pos.css">','<style>'+base+'</style>').replace('<link rel="stylesheet" href="pos-billing.css">','<style>'+css+'</style>');
-  html=html.replace('<script src="../vendor/supabase-2.110.1.js"></script><script src="../supabase.js"></script><script src="staff-auth.js"></script><script src="pos-billing.js"></script>','<script>'+mock+'</script><script>const sb=window.__sb;</script><script>'+js+'</script>');
+  // Replace all external scripts, including the optional JsBarcode CDN, with deterministic test mocks.
+  html=html.replace(/<script\\b[^>]*src="[^"]+"[^>]*><\\/script>/g,'');
+  html=html.replace('</body>','<script>'+mock+'</script><script>const sb=window.__sb;</script><script>'+js+'</script></body>');
   await page.setContent(html,{waitUntil:'domcontentloaded'});
   assert.deepEqual(await page.locator('#nav button').allTextContents(),['Billing','Sales Return']);
   await page.locator('#pb-open-shift').waitFor();
