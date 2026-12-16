@@ -188,3 +188,9 @@ footer{padding:5px 10px;border-top:1px solid #ddd;font-size:9px;color:#777}
  .pb-fields{grid-template-columns:1fr 1fr}
  .pb-payments{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Separate customer-return receipt, with a compact counter-printer layout. */
+.pb-return-receipt{max-width:440px;margin:14px auto 0;padding:14px;border:1px dashed #999;background:#fff;color:#111;font:12px/1.5 Arial,sans-serif}
+.pb-return-receipt h2{text-align:center;font-size:15px;margin:0 0 8px}
+.pb-return-receipt p{margin:6px 0}
+.pb-return-receipt hr{border:0;border-top:1px dashed #aaa;margin:10px 0}
