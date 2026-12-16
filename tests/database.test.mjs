@@ -4,7 +4,13 @@ import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 async function applyTestMigrations(db) {
  for (const dir of ['tests/fixtures/migrations','supabase/migrations']) {
-  for (const f of (await readdir(dir)).sort()) {
+  let files=(await readdir(dir)).sort();
+  // This fixture represents the storefront production schema. The FZ POS
+  // foundation is intentionally still a draft, so POS-only migrations that
+  // depend on its tables must be covered by a dedicated POS schema fixture,
+  // not executed against this storefront-only database.
+  if (dir==='supabase/migrations') files=files.filter(f=>!/_pos_/.test(f));
+  for (const f of files) {
    await db.exec(await readFile(`${dir}/${f}`,'utf8'));
   }
  }

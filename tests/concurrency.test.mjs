@@ -7,7 +7,11 @@ import {randomUUID} from 'node:crypto';
 import EmbeddedPostgres from 'embedded-postgres';
 async function applyTestMigrations(db) {
  for (const dir of ['tests/fixtures/migrations','supabase/migrations']) {
-  for (const file of (await readdir(dir)).sort()) {
+  let files=(await readdir(dir)).sort();
+  // This PostgreSQL fixture models storefront V8, not the separate FZ POS
+  // foundation draft. POS migrations need a dedicated POS schema fixture.
+  if (dir==='supabase/migrations') files=files.filter(file=>!/_pos_/.test(file));
+  for (const file of files) {
    await db.query(await readFile(`${dir}/${file}`,'utf8'));
   }
  }

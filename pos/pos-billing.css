@@ -277,3 +277,16 @@ footer{padding:5px 10px;border-top:1px solid #ddd;font-size:9px;color:#777}
 .pb-settle-option{min-height:58px;font-size:17px}
 .pb-search input{flex:1;min-width:0}
 @media(max-width:480px){.pb-settle-options{grid-template-columns:1fr 1fr}.pb-settle-option{min-height:54px;font-size:15px}}
+
+
+/* Four-way settlement and cash/card split entry. */
+.pb-settle-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pb-settle-option{min-height:62px;font-size:15px;letter-spacing:.02em}
+#pb-cash-entry,#pb-multi-entry{border-top:1px solid #ddd;padding-top:14px;margin-top:12px}
+#pb-cash-entry h3,#pb-multi-entry h3{font-size:14px;margin:0 0 12px}
+#pb-cash-entry label,#pb-multi-entry label{display:grid;gap:6px;font-size:12px;font-weight:650}
+#pb-cash-received,#pb-multi-entry input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #999;border-radius:4px;font-size:19px}
+.pb-multi-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#pb-multi-confirm{width:100%;min-height:46px;font-size:14px}
+#pb-cash-confirm{width:100%;min-height:46px;font-size:14px}
+@media(max-width:480px){.pb-settle-options{grid-template-columns:1fr 1fr}.pb-settle-option{min-height:56px;font-size:13px}.pb-multi-fields{grid-template-columns:1fr 1fr}}

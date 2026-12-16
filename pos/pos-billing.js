@@ -184,21 +184,37 @@ function closeSettlement(){var el=$('#pb-settlement-dialog');if(el)el.remove();$
 function openSettlement(){
  if(!state.cart.length){message('Scan an item first.','error');return;}
  if(!state.session){message('Open a register shift first.','error');return;}
+ if(state.checkoutAttempted){checkout();return;}
  var total=totals().grand,old=$('#pb-settlement-dialog');if(old)old.remove();
  var modal=document.createElement('div');modal.id='pb-settlement-dialog';modal.className='pb-settle-overlay';
- modal.innerHTML='<section class="pb-settle-card" role="dialog" aria-modal="true" aria-labelledby="pb-settle-title"><h2 id="pb-settle-title">Choose payment</h2><div class="pb-settle-total">TOTAL <strong>'+money(total)+'</strong></div><div class="pb-settle-options"><button type="button" class="pb-settle-option" data-method="cash">CASH</button><button type="button" class="pb-settle-option" data-method="card">CARD</button></div><div id="pb-cash-entry" hidden><label>Cash received (AED)<input id="pb-cash-received" type="number" min="'+total.toFixed(2)+'" step=".01" value="'+total.toFixed(2)+'"></label><div class="pb-settle-change">CHANGE <strong id="pb-cash-change">AED 0.00</strong></div><button type="button" class="pb-btn" id="pb-cash-confirm">CONFIRM CASH</button></div><button type="button" class="pb-btn light pb-settle-cancel" id="pb-settle-cancel">Cancel</button></section>';
+ modal.innerHTML='<section class="pb-settle-card" role="dialog" aria-modal="true" aria-labelledby="pb-settle-title"><h2 id="pb-settle-title">Payment settlement</h2><div class="pb-settle-total"><span>BILL TOTAL</span><strong>'+money(total)+'</strong></div><div class="pb-settle-options"><button type="button" class="pb-settle-option" data-method="cash">CASH</button><button type="button" class="pb-settle-option" data-method="card">CARD</button><button type="button" class="pb-settle-option" data-method="exact">EXACT SETTLE</button><button type="button" class="pb-settle-option" data-method="multi">MULTI SETTLE</button></div><div id="pb-cash-entry" hidden><h3>Cash payment</h3><label>Cash received (AED)<input id="pb-cash-received" type="number" min="'+total.toFixed(2)+'" step=".01" value="'+total.toFixed(2)+'"></label><div class="pb-settle-change"><span>CHANGE TO RETURN</span><strong id="pb-cash-change">'+money(0)+'</strong></div><button type="button" class="pb-btn" id="pb-cash-confirm">CONFIRM CASH</button></div><div id="pb-multi-entry" hidden><h3>Split payment · Cash + Card</h3><div class="pb-multi-fields"><label>Cash received (AED)<input id="pb-multi-cash" type="number" min="0" step=".01" value="0.00"></label><label>Card amount (AED)<input id="pb-multi-card" type="number" min="0" step=".01" value="'+total.toFixed(2)+'"></label></div><div class="pb-settle-change"><span>TOTAL RECEIVED</span><strong id="pb-multi-received">'+money(total)+'</strong></div><div class="pb-settle-change"><span id="pb-multi-balance-label">CHANGE TO RETURN</span><strong id="pb-multi-balance">'+money(0)+'</strong></div><button type="button" class="pb-btn" id="pb-multi-confirm">CONFIRM SPLIT PAYMENT</button></div><button type="button" class="pb-btn light pb-settle-cancel" id="pb-settle-cancel">CANCEL</button></section>';
  document.body.appendChild(modal);
  modal.querySelector('#pb-settle-cancel').onclick=closeSettlement;
+ function setPayment(cash,card){$('#pb-cash').value=Number(cash).toFixed(2);$('#pb-card').value=Number(card).toFixed(2);$('#pb-other').value='0';closeSettlement();checkout();}
  modal.querySelectorAll('[data-method]').forEach(function(btn){btn.onclick=function(){
   var method=btn.dataset.method;
-  if(method==='cash'){modal.querySelector('#pb-cash-entry').hidden=false;modal.querySelector('#pb-cash-received').focus();return;}
-  $('#pb-cash').value=method==='exact'?total.toFixed(2):'0';
-  $('#pb-card').value=method==='card'?total.toFixed(2):'0';$('#pb-other').value='0';
-  closeSettlement();checkout();
+  if(method==='cash'){modal.querySelector('#pb-cash-entry').hidden=false;modal.querySelector('#pb-multi-entry').hidden=true;modal.querySelector('#pb-cash-received').focus();return;}
+  if(method==='multi'){modal.querySelector('#pb-cash-entry').hidden=true;modal.querySelector('#pb-multi-entry').hidden=false;updateMulti();modal.querySelector('#pb-multi-cash').focus();return;}
+  if(method==='exact'){setPayment(total,0);return;}
+  setPayment(0,total);
  };});
  var cashInput=modal.querySelector('#pb-cash-received');
- cashInput.oninput=function(){var received=Math.max(0,Number(cashInput.value||0));modal.querySelector('#pb-cash-change').textContent=money(Math.max(0,Math.round((received-total+Number.EPSILON)*100)/100));};
- modal.querySelector('#pb-cash-confirm').onclick=function(){var received=Number(cashInput.value);if(!Number.isFinite(received)||received+0.001<total){message('Cash received must be equal to or greater than the bill total.','error');cashInput.focus();return;}$('#pb-cash').value=received.toFixed(2);$('#pb-card').value='0';$('#pb-other').value='0';closeSettlement();checkout();};
+ cashInput.oninput=function(){var received=Math.max(0,Number(cashInput.value||0));modal.querySelector('#pb-cash-change').textContent=money(Math.max(0,round2(received-total)));};
+ modal.querySelector('#pb-cash-confirm').onclick=function(){var received=Number(cashInput.value);if(!Number.isFinite(received)||received+0.001<total){message('Cash received must be equal to or greater than the bill total.','error');cashInput.focus();return;}setPayment(received,0);};
+ function updateMulti(){
+  var cash=Math.max(0,Number(modal.querySelector('#pb-multi-cash').value||0)),card=Math.max(0,Number(modal.querySelector('#pb-multi-card').value||0)),received=round2(cash+card),difference=round2(received-total);
+  modal.querySelector('#pb-multi-received').textContent=money(received);
+  modal.querySelector('#pb-multi-balance-label').textContent=difference>=0?'CHANGE TO RETURN':'BALANCE DUE';
+  modal.querySelector('#pb-multi-balance').textContent=money(Math.abs(difference));
+ }
+ ['#pb-multi-cash','#pb-multi-card'].forEach(function(sel){modal.querySelector(sel).oninput=updateMulti;});
+ modal.querySelector('#pb-multi-confirm').onclick=function(){
+  var cash=round2(Number(modal.querySelector('#pb-multi-cash').value||0)),card=round2(Number(modal.querySelector('#pb-multi-card').value||0)),received=round2(cash+card),change=round2(received-total);
+  if(!Number.isFinite(cash)||!Number.isFinite(card)||cash<=0||card<=0){message('Enter both a cash amount and a card amount for Multi Settle.','error');return;}
+  if(received+0.001<total){message('Cash + Card must cover the full bill total.','error');return;}
+  if(change>cash+0.001){message('Change cannot be greater than the cash received. Increase cash or correct the card amount.','error');return;}
+  setPayment(cash,card);
+ };
 }
 async function checkout(){
  try{if(!state.session)throw Error('Open a register shift first.');var t=totals(),payments=[];[['pb-cash','cash'],['pb-card','card'],['pb-other','other']].forEach(function(x){var a=Number($('#'+x[0]).value||0);if(a>0)payments.push({payment_method:x[1],amount:Number(a.toFixed(2))});});if(!payments.length)throw Error('Enter at least one payment amount.');if(!state.idempotencyKey)state.idempotencyKey=crypto.randomUUID();
