@@ -72,8 +72,9 @@ test('POS Billing opens shift, sells with split-safe RPC and prints item receipt
   await page.locator('#pb-message').getByText('Temporary network failure',{exact:true}).waitFor();
   await page.locator('#pb-cart tbody').getByText('Test POS Item',{exact:true}).waitFor();
   await page.locator('#pb-checkout').click();
-  await page.getByText('RECEIPT #44',{exact:true}).waitFor();
-  await page.locator('#pb-receipt').getByText('Test POS Item × 1',{exact:true}).waitFor();
+  await page.locator('#pb-receipt .pb-tax-info').getByText('Invoice No',{exact:true}).waitFor();
+  assert.match(await page.locator('#pb-receipt .pb-tax-info').innerText(),/Invoice No\\s*44/);
+  await page.locator('#pb-receipt').getByText('TEST POS ITEM',{exact:true}).waitFor();
   const sales=await page.evaluate(()=>window.__db.saleAttempts);
   assert.equal(sales.length,2);
   assert.equal(sales[0].p_idempotency_key,sales[1].p_idempotency_key);
