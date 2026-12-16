@@ -196,3 +196,53 @@ footer{padding:5px 10px;border-top:1px solid #ddd;font-size:9px;color:#777}
 .pb-return-receipt hr{border:0;border-top:1px dashed #aaa;margin:10px 0}
 
 .pb-return-restock{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:11px;color:#333}.pb-return-restock input{min-height:auto!important;width:16px;height:16px}
+
+
+/* FZ POS 80mm TAX INVOICE — receipt-only presentation overrides. */
+.pb-tax-invoice{width:72mm;max-width:72mm;margin:12px auto;padding:4mm 0 8mm;border:0;border-radius:0;background:#fff;color:#000;box-shadow:none;font:9pt/1.35 Arial,Verdana,sans-serif}
+.pb-tax-invoice *{box-sizing:border-box;color:#000}
+.pb-tax-no-print{display:flex;justify-content:flex-end;margin-bottom:2mm}
+.pb-tax-logo{text-align:center;margin-bottom:2mm}
+.pb-tax-logo img{max-width:40mm;max-height:18mm;object-fit:contain}
+.pb-tax-shop{text-align:center;font-size:12pt;font-weight:bold;text-transform:uppercase;margin-bottom:1mm}
+.pb-tax-address{text-align:center;font-size:9pt}
+.pb-tax-trn{text-align:center;font-size:9pt;margin-top:1mm}
+.pb-tax-divider{height:0;border:0;border-top:1px dashed #000;margin:2mm 0}
+.pb-tax-title{text-align:center;font-size:11pt;letter-spacing:.5px;padding:1mm 0;font-weight:bold}
+.pb-tax-items,.pb-tax-vat{width:100%;table-layout:fixed;border-collapse:collapse;font:inherit}
+.pb-tax-items th,.pb-tax-items td,.pb-tax-vat th,.pb-tax-vat td{padding:.8mm 0;vertical-align:top}
+.pb-tax-items th{font-size:9pt;font-weight:bold;border-bottom:1px dashed #000;padding-bottom:1mm}
+.pb-tax-items th:nth-child(1),.pb-tax-items td:nth-child(1){text-align:left}
+.pb-tax-items th:nth-child(2),.pb-tax-items td:nth-child(2){text-align:center}
+.pb-tax-items th:nth-child(3),.pb-tax-items td:nth-child(3),.pb-tax-items th:nth-child(4),.pb-tax-items td:nth-child(4){text-align:right}
+.pb-tax-item-main td{padding-top:1.5mm;padding-bottom:0}
+.pb-tax-desc{overflow-wrap:anywhere}
+.pb-tax-item-main .pb-tax-desc{font-weight:bold}
+.pb-tax-item-detail td{padding-top:0;padding-bottom:1.5mm;font-size:8.5pt}
+.pb-tax-item-detail td:nth-child(2){text-align:center}
+.pb-tax-total,.pb-tax-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;padding:.8mm 0}
+.pb-tax-total{font-size:10pt;font-weight:bold}
+.pb-tax-vat{font-size:8.5pt}
+.pb-tax-vat th{font-weight:bold}
+.pb-tax-vat th:nth-child(1),.pb-tax-vat td:nth-child(1){text-align:left}
+.pb-tax-vat th:nth-child(2),.pb-tax-vat td:nth-child(2){text-align:center}
+.pb-tax-vat th:nth-child(3),.pb-tax-vat td:nth-child(3),.pb-tax-vat th:nth-child(4),.pb-tax-vat td:nth-child(4){text-align:right}
+.pb-tax-vat-total{font-weight:bold}
+.pb-tax-served{display:grid;grid-template-columns:42% 58%;padding:.8mm 0}
+.pb-tax-served strong{text-transform:uppercase;overflow-wrap:anywhere}
+.pb-tax-info{display:grid;grid-template-columns:28mm 1fr;gap:.8mm 0;overflow-wrap:anywhere}
+.pb-tax-barcode{margin-top:3mm;text-align:center}
+.pb-tax-barcode svg{display:block;width:100%;height:12mm}
+.pb-tax-barcode div{margin-top:1mm;text-align:center;font-size:9pt}
+.pb-tax-bottom{height:8mm}
+@media screen{#pb-receipt{margin-top:12px}.pb-tax-invoice{outline:1px solid #e5e5e5}}
+@media print{
+ @page{size:80mm auto;margin:0}
+ html,body{width:80mm!important;min-width:0!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important}
+ body *{visibility:hidden!important}
+ #pb-receipt,#pb-receipt *{visibility:visible!important}
+ #pb-receipt{position:absolute!important;left:4mm!important;top:0!important;width:72mm!important;margin:0!important;padding:0!important}
+ .pb-tax-invoice{width:72mm!important;max-width:72mm!important;margin:0!important;padding:4mm 0 8mm!important;border:0!important;outline:0!important;box-shadow:none!important;font:9pt/1.35 Arial,Verdana,sans-serif!important}
+ .pb-tax-no-print{display:none!important}
+ .pb-tax-bottom{height:8mm!important}
+}
