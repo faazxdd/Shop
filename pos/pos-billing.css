@@ -39,3 +39,5 @@
 .sr-item small{display:block;color:#888}.sr-check{display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap}
 .sr-table-wrap{overflow:auto}
 @media(max-width:800px){.sr-search{flex-direction:column}.sr-item{grid-template-columns:1fr 1fr}.sr-item .sr-reason{grid-column:1/-1}.sr-table th{display:none}.sr-table,.sr-table tbody,.sr-table tr,.sr-table td{display:block;width:100%}.sr-table tr{border:1px solid #ddd;border-radius:12px;margin:12px 0;padding:10px}.sr-table td{border:0;padding:6px 0}}
+
+.pb-header-actions{display:flex;align-items:center;gap:10px}.pb-header-actions .preview{font-size:10px}@media(max-width:560px){.pb-header-actions .preview{display:none}}
