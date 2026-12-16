@@ -35,7 +35,7 @@ test('Unified Cashier POS handles billing and customer sales returns in one page
   await page.locator('#pb-pin-value').fill('1234');
   await page.locator('#pb-pin-form button[type="submit"]').click();
   await page.getByText('Return receipt #501 created. Refund AED 10.00.').waitFor();
-  await page.getByText('RETURN RECEIPT #501').waitFor();
+  await page.getByText('RETURN RECEIPT #501',{exact:true}).waitFor();
   assert.equal(await page.locator('.sr-restock').count(),0);
   const call=await page.evaluate(()=>window.__db.calls.find(x=>x.name==='pos_return_sale_item'));
   assert.equal(call.args.p_admin_pin,'1234');
