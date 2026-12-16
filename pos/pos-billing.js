@@ -132,13 +132,62 @@ async function renderHeldBills(){
   el.onclick=async function(e){var b=e.target.closest('[data-resume]');if(!b)return;try{var r=await call('pos_resume_held_bill',{p_held_bill_id:b.dataset.resume});if(!r.ok)throw Error(r.message||'Could not resume held bill.');state.cart=(r.cart||[]).map(function(x){return {id:x.product_id||x.id,name:x.name,sku:x.sku,barcode:x.barcode,price:Number(x.price||0),available:Number(x.available||999999),quantity:Number(x.quantity)};});state.heldBillId=r.held_bill_id;state.idempotencyKey='held-'+r.held_bill_id;$('#pb-discount').value=Number(r.discount_total||0);$('#pb-customer').value=r.customer_name||'';$('#pb-phone').value=r.customer_phone||'';$('#pb-cash').value=Number(r.tender&&r.tender.cash||0);$('#pb-card').value=Number(r.tender&&r.tender.card||0);$('#pb-other').value=Number(r.tender&&r.tender.other||0);renderCart();await renderHeldBills();message('Held bill restored. Verify stock and prices before completing sale.','success');}catch(err){message(err.message,'error');}};
  }catch(e){el.innerHTML='<h2>Held bills</h2><p class="pb-muted">'+esc(e.message)+'</p>';}
 }
+
+function renderTaxInvoice(r,payments){
+ var brand={};try{brand=JSON.parse(localStorage.getItem('fzpos_receipt_brand')||'{}');}catch(e){}
+ var invoiceNo=String(r.receipt_number==null?'':r.receipt_number).replace(/\D/g,'');
+ if(!invoiceNo)invoiceNo=String(r.receipt_number||'');
+ var createdAt=r.created_at?new Date(r.created_at):new Date();
+ var dd=String(createdAt.getDate()).padStart(2,'0'),mm=String(createdAt.getMonth()+1).padStart(2,'0');
+ var dateText=dd+'/'+mm+'/'+createdAt.getFullYear()+' '+String(createdAt.getHours()).padStart(2,'0')+':'+String(createdAt.getMinutes()).padStart(2,'0')+':'+String(createdAt.getSeconds()).padStart(2,'0');
+ var rate=state.settings&&state.settings.vat_enabled?Number(state.settings.vat_rate||0):0;
+ var grand=round2(Number(r.grand_total||0)),vat=round2(Number(r.vat_total||0)),excluding=round2(grand-vat);
+ var tendered=round2((payments||[]).reduce(function(sum,p){return sum+Number(p.amount||0);},0));
+ var methodNames=(payments||[]).map(function(p){return ({cash:'Cash',card:'Card',other:'Other'})[String(p.payment_method||'').toLowerCase()]||'Other';});
+ var paymentText=methodNames.filter(function(x,i){return methodNames.indexOf(x)===i;}).join(' + ')||'Cash';
+ var address=String(brand.address||'').split(/\r?\n/);
+ var logo=brand.logo?'<div class="pb-tax-logo"><img src="'+esc(brand.logo)+'" alt="Shop logo"></div>':'';
+ var cashier=String(r.cashier_name||(state.user&&state.user.user_metadata&&state.user.user_metadata.full_name)||'CASHIER').toUpperCase();
+ var itemRows=state.cart.map(function(x){
+  var name=String(x.name||'').toUpperCase().slice(0,24);
+  var code=x.barcode||x.sku||'';
+  var amount=round2(Number(x.price||0)*Number(x.quantity||0));
+  return '<tr class="pb-tax-item-main"><td class="pb-tax-desc">'+esc(name)+'</td><td class="pb-tax-qty">'+esc(x.quantity)+'</td><td class="pb-tax-price">'+Number(x.price||0).toFixed(2)+'</td><td class="pb-tax-amount">'+amount.toFixed(2)+'</td></tr><tr class="pb-tax-item-detail"><td class="pb-tax-desc">'+esc(code)+'</td><td class="pb-tax-qty">PCS</td><td></td><td></td></tr>';
+ }).join('');
+ var html='<section class="pb-receipt pb-tax-invoice">'+
+  '<div class="pb-tax-no-print"><button class="pb-btn" id="pb-print">Print</button></div>'+
+  logo+
+  '<div class="pb-tax-shop">'+esc(brand.name||'FZ POS')+'</div>'+
+  '<div class="pb-tax-address">'+(address[0]?esc(address[0]):'')+(address[1]?'<br>'+esc(address.slice(1).join(' ')):'')+'</div>'+
+  (brand.trn?'<div class="pb-tax-trn">TRN: '+esc(brand.trn)+'</div>':'')+
+  '<div class="pb-tax-divider"></div><div class="pb-tax-title">TAX INVOICE</div><div class="pb-tax-divider"></div>'+
+  '<table class="pb-tax-items"><colgroup><col style="width:42%"><col style="width:12%"><col style="width:22%"><col style="width:24%"></colgroup><thead><tr><th>Description</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody>'+(itemRows||'<tr><td colspan="4">No items</td></tr>')+'</tbody></table>'+
+  '<div class="pb-tax-divider"></div>'+
+  '<div class="pb-tax-total"><strong>Total Including VAT</strong><strong>'+money(grand)+'</strong></div>'+
+  '<div class="pb-tax-divider"></div>'+
+  '<div class="pb-tax-row"><span>Amount Tendered</span><span>'+money(tendered)+'</span></div>'+
+  '<div class="pb-tax-row"><span>'+esc(paymentText)+'</span><span></span></div>'+
+  '<div class="pb-tax-divider"></div>'+
+  '<table class="pb-tax-vat"><colgroup><col style="width:22%"><col style="width:18%"><col style="width:30%"><col style="width:30%"></colgroup><thead><tr><th>Code</th><th>VAT %</th><th>Excluding VAT</th><th>VAT Amount</th></tr></thead><tbody><tr><td>SR</td><td>'+rate.toFixed(2)+'%</td><td>'+excluding.toFixed(2)+'</td><td>'+vat.toFixed(2)+'</td></tr><tr class="pb-tax-vat-total"><td>Total</td><td></td><td>'+excluding.toFixed(2)+'</td><td>'+vat.toFixed(2)+'</td></tr></tbody></table>'+
+  '<div class="pb-tax-divider"></div>'+
+  '<div class="pb-tax-served"><span>Served By</span><strong>'+esc(cashier)+'</strong></div>'+
+  '<div class="pb-tax-row"><span>Item Count</span><span>'+state.cart.length+'</span></div>'+
+  '<div class="pb-tax-divider"></div>'+
+  '<div class="pb-tax-info"><span>Date/Time</span><span>'+esc(dateText)+'</span><span>Invoice No</span><span>'+esc(invoiceNo)+'</span></div>'+
+  '<div class="pb-tax-barcode"><svg id="pb-invoice-barcode"></svg><div>'+esc(invoiceNo)+'</div></div>'+
+  '<div class="pb-tax-bottom"></div></section>';
+ $('#pb-receipt').innerHTML=html;
+ $('#pb-print').onclick=function(){window.print();};
+ if(window.JsBarcode&&invoiceNo){window.JsBarcode('#pb-invoice-barcode',invoiceNo,{format:'CODE128',width:1.2,height:45,margin:0,displayValue:false,lineColor:'#000',background:'#fff'});}
+ $('#pb-new-sale').onclick=function(){state.receipt=null;state.idempotencyKey=null;clearCart(false);$('#pb-receipt').innerHTML='';$('#pb-search').focus();};
+}
 async function checkout(){
  try{if(!state.session)throw Error('Open a register shift first.');var t=totals(),payments=[];[['pb-cash','cash'],['pb-card','card'],['pb-other','other']].forEach(function(x){var a=Number($('#'+x[0]).value||0);if(a>0)payments.push({payment_method:x[1],amount:Number(a.toFixed(2))});});if(!payments.length)throw Error('Enter at least one payment amount.');if(!state.idempotencyKey)state.idempotencyKey=crypto.randomUUID();
  state.checkoutAttempted=true;renderCart();$('#pb-checkout').disabled=true;
  var r=await call('pos_complete_sale',{p_register_session_id:state.session.id,p_items:state.cart.map(function(x){return {product_id:x.id,quantity:x.quantity};}),p_payments:payments,p_discount_total:Number(t.discount.toFixed(2)),p_customer_name:$('#pb-customer').value.trim()||null,p_customer_phone:$('#pb-phone').value.trim()||null,p_idempotency_key:state.idempotencyKey});
  if(state.heldBillId){var heldDone=await call('pos_mark_held_bill_completed',{p_held_bill_id:state.heldBillId,p_sale_id:r.sale_id});if(!heldDone||!heldDone.ok)throw Error('Sale completed, but held-bill closure needs retry. Keep this screen open and retry safely.');}
- state.receipt=r;var receiptLines=state.cart.map(function(x){return '<div class="pb-total"><span>'+esc(x.name)+' × '+x.quantity+'</span><b>'+money(x.price*x.quantity)+'</b></div>';}).join('');var customer=$('#pb-customer').value.trim();var phone=$('#pb-phone').value.trim();var paymentsHtml=payments.map(function(p){return '<div class="pb-total"><span>'+esc(p.payment_method.toUpperCase())+'</span><b>'+money(p.amount)+'</b></div>';}).join('');var brand={};try{brand=JSON.parse(localStorage.getItem('fzpos_receipt_brand')||'{}');}catch(e){}var logo=brand.logo?'<img class="pb-receipt-logo" src="'+esc(brand.logo)+'" alt="Shop logo">':'';var brandName=brand.name||'FZ POS';var brandMeta=[brand.address,brand.phone?'Tel: '+brand.phone:'',brand.trn?'TRN: '+brand.trn:''].filter(Boolean).map(esc).join('<br>');var receipt='<section class="pb-receipt"><div class="pb-no-print" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><label style="font-size:11px">Print layout <select id="pb-paper-select"><option value="80mm">80mm</option><option value="58mm">58mm</option><option value="A4">A4</option></select></label><button class="pb-btn" id="pb-print">Print receipt</button></div>'+logo+'<h2>'+esc(brandName)+'</h2>'+(brandMeta?'<p>'+brandMeta+'</p>':'')+'<p>RECEIPT #'+esc(r.receipt_number)+'</p><p>'+esc(new Date().toLocaleString())+'</p><hr><p class="pb-receipt-meta">Sale: '+esc(r.sale_id)+'</p>'+(customer||phone?'<p class="pb-receipt-meta">Customer: '+esc(customer)+' '+esc(phone)+'</p>':'')+receiptLines+'<div class="pb-total"><span>Subtotal</span><b>'+money(r.subtotal)+'</b></div><div class="pb-total"><span>Discount</span><b>− '+money(r.discount_total)+'</b></div><div class="pb-total"><span>VAT</span><b>'+money(r.vat_total)+'</b></div><div class="pb-total pb-grand"><strong>Total</strong><strong>'+money(r.grand_total)+'</strong></div>'+paymentsHtml+'<div class="pb-total"><span>Change due</span><b>'+money(r.change_due)+'</b></div><p>'+esc(state.settings.receipt_footer||'Thank you')+'</p><div class="pb-actions pb-no-print"><button class="pb-btn light" id="pb-new-sale">New sale</button></div></section>';
- $('#pb-receipt').innerHTML=receipt;var paper=$('#pb-paper-select');paper.value=localStorage.getItem('fzpos_paper_size')||'80mm';paper.onchange=function(){localStorage.setItem('fzpos_paper_size',this.value);};$('#pb-print').onclick=function(){var size=paper.value;var old=document.getElementById('fzpos-print-page-style');if(old)old.remove();var style=document.createElement('style');style.id='fzpos-print-page-style';style.textContent='@page{size:'+(size==='A4'?'A4 portrait':size+' auto')+';margin:'+(size==='A4'?'10mm':'2mm')+'}';document.head.appendChild(style);window.print();};$('#pb-new-sale').onclick=function(){state.receipt=null;state.idempotencyKey=null;clearCart(false);$('#pb-receipt').innerHTML='';$('#pb-search').focus();};
+ state.receipt=r;renderTaxInvoice(r,payments);
+ state.cart=[];state.idempotencyKey=null;state.heldBillId=null;state.checkoutAttempted=false;$('#pb-cash').value='0';$('#pb-card').value='0';$('#pb-other').value='0';$('#pb-discount').value='0';renderCart();renderHeldBills();message('Sale completed. Receipt #'+r.receipt_number+'.','success');setTimeout(function(){window.print();},350);
  state.cart=[];state.idempotencyKey=null;state.heldBillId=null;state.checkoutAttempted=false;$('#pb-cash').value='0';$('#pb-card').value='0';$('#pb-other').value='0';$('#pb-discount').value='0';renderCart();renderHeldBills();message('Sale completed. Receipt #'+r.receipt_number+'.','success');
  }catch(e){message(e.message||'Sale failed. If the connection failed, retry safely with the same sale key.','error');}finally{if($('#pb-checkout'))$('#pb-checkout').disabled=false;renderCart();if(state.receipt&&$('#pb-close-shift'))$('#pb-close-shift').disabled=false;}
 }
