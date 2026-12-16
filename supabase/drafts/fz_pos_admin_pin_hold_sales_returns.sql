@@ -18,7 +18,7 @@ create table if not exists public.pos_admin_pin_audit (
   id uuid primary key default gen_random_uuid(),
   actor_id uuid not null references auth.users(id) on delete restrict,
   admin_user_id uuid references auth.users(id) on delete set null,
-  action text not null check (action in ('remove_item','hold_bill','sales_return','settings_access','pin_change')),
+  action text not null check (action in ('remove_item','sales_return','settings_access','pin_change')),
   reference text,
   success boolean not null,
   created_at timestamptz not null default now()
@@ -39,7 +39,7 @@ create table if not exists public.pos_held_bills (
   customer_phone text,
   tender jsonb not null default '{"cash":0,"card":0,"other":0}'::jsonb check (jsonb_typeof(tender)='object'),
   status text not null default 'held' check (status in ('held','resumed','cancelled')),
-  approved_by uuid not null references auth.users(id) on delete restrict,
+  approved_by uuid references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   resumed_at timestamptz
 );
@@ -111,7 +111,7 @@ declare
   v_attempts integer;
   v_locked timestamptz;
 begin
-  if v_actor is null or p_action not in ('remove_item','hold_bill','sales_return','settings_access','pin_change') then
+  if v_actor is null or p_action not in ('remove_item','sales_return','settings_access','pin_change') then
     return null;
   end if;
   select a.actor_id into v_actor
@@ -223,7 +223,7 @@ end;
 $fn$;
 
 create or replace function public.pos_hold_bill(
-  p_admin_pin text,p_register_session_id uuid,p_cart jsonb,p_discount_total numeric,
+  p_register_session_id uuid,p_cart jsonb,p_discount_total numeric,
   p_customer_name text,p_customer_phone text,p_tender jsonb
 )
 returns jsonb
@@ -232,7 +232,6 @@ security definer
 set search_path = ''
 as $fn$
 declare
-  v_admin uuid;
   v_session public.pos_register_sessions%rowtype;
   v_line jsonb;
   v_product public.products%rowtype;
@@ -242,8 +241,6 @@ begin
   if (select auth.uid()) is null or not private.pos_can_sell() then
     raise exception 'POS staff permission required' using errcode='42501';
   end if;
-  v_admin:=private.pos_require_admin_pin(p_admin_pin,'hold_bill','register:'||coalesce(p_register_session_id::text,''));
-  if v_admin is null then return jsonb_build_object('ok',false,'message','Admin PIN incorrect, not configured, or temporarily locked.'); end if;
   if p_cart is null or jsonb_typeof(p_cart)<>'array' or jsonb_array_length(p_cart)<1 or jsonb_array_length(p_cart)>100 then
     raise exception 'A held bill must contain 1 to 100 lines';
   end if;
@@ -262,10 +259,10 @@ begin
       raise exception 'Held bill contains an unavailable product';
     end if;
   end loop;
-  insert into public.pos_held_bills(cashier_id,register_session_id,cart,discount_total,customer_name,customer_phone,tender,approved_by)
+  insert into public.pos_held_bills(cashier_id,register_session_id,cart,discount_total,customer_name,customer_phone,tender)
   values((select auth.uid()),p_register_session_id,p_cart,round(coalesce(p_discount_total,0),2),
-    nullif(left(btrim(coalesce(p_customer_name,'')),160),''),nullif(left(btrim(coalesce(p_customer_phone,'')),40),''),
-    p_tender,v_admin) returning id into v_id;
+    nullif(left(btrim(coalesce(p_customer_name,'')),160),''),nullif(left(btrim(coalesce(p_customer_phone,'')),40),''),p_tender)
+  returning id into v_id;
   return jsonb_build_object('ok',true,'held_bill_id',v_id);
 end;
 $fn$;
@@ -438,7 +435,7 @@ $fn$;
 revoke all on function public.pos_admin_pin_status() from public,anon;
 revoke all on function public.pos_admin_pin_set(text,text) from public,anon;
 revoke all on function public.pos_admin_pin_authorize(text,text,text) from public,anon;
-revoke all on function public.pos_hold_bill(text,uuid,jsonb,numeric,text,text,jsonb) from public,anon;
+revoke all on function public.pos_hold_bill(uuid,jsonb,numeric,text,text,jsonb) from public,anon;
 revoke all on function public.pos_list_held_bills() from public,anon;
 revoke all on function public.pos_resume_held_bill(uuid) from public,anon;
 revoke all on function public.pos_lookup_sale(bigint) from public,anon;
@@ -446,7 +443,7 @@ revoke all on function public.pos_return_sale_item(text,uuid,uuid,integer,text,t
 grant execute on function public.pos_admin_pin_status() to authenticated;
 grant execute on function public.pos_admin_pin_set(text,text) to authenticated;
 grant execute on function public.pos_admin_pin_authorize(text,text,text) to authenticated;
-grant execute on function public.pos_hold_bill(text,uuid,jsonb,numeric,text,text,jsonb) to authenticated;
+grant execute on function public.pos_hold_bill(uuid,jsonb,numeric,text,text,jsonb) to authenticated;
 grant execute on function public.pos_list_held_bills() to authenticated;
 grant execute on function public.pos_resume_held_bill(uuid) to authenticated;
 grant execute on function public.pos_lookup_sale(bigint) to authenticated;
