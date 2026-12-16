@@ -244,8 +244,8 @@ function showCashierScreen(screen){
  $('#pb-billing-screen').hidden=!billing;
  $('#pb-return-screen').hidden=billing;
  document.querySelectorAll('#nav button[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===(billing?'POS Billing':'Sales Return'));});
- $('#pb-page-title').textContent=billing?'POS Billing':'Sales Return';
- $('#pb-crumb').textContent=billing?'BILLING':'SALES RETURN';
+ var pageTitle=$('#pb-page-title');if(pageTitle)pageTitle.textContent=billing?'POS Billing':'Sales Return';
+ var crumb=$('#pb-crumb');if(crumb)crumb.textContent=billing?'BILLING':'SALES RETURN';
  if(billing){$('#pb-search').focus();}else{$('#sr-receipt').focus();}
 }
 function setReturnMode(mode){var inv=mode!=='noinvoice';$('#sr-invoice-mode').hidden=!inv;$('#sr-noinvoice-mode').hidden=inv;$('#sr-mode-invoice').classList.toggle('light',!inv);$('#sr-mode-noinvoice').classList.toggle('light',inv);(inv?$('#sr-receipt'):$('#sr-noinvoice-query')).focus();}
