@@ -489,3 +489,177 @@ main{animation:fc-fade-up 280ms ease backwards}
   *,*::before,*::after{animation:none!important;transition:none!important}
   :is(.btn,.hb,.chip,.qty button,.dock a,.th button,.x,.ib):active:not(:disabled){transform:none}
 }
+
+
+/* ==========================================================================
+   FZ Cart premium header actions — scoped to the shared customer header.
+   Keeps the existing .ib/.btn/.cnt classes, theme-switch ID and data hooks.
+   ========================================================================== */
+#site-header.hd .hd-in{
+  align-items:center;
+  flex-wrap:nowrap;
+  gap:10px;
+}
+#site-header .acts{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex:0 0 auto;
+  flex-wrap:nowrap;
+  gap:10px;
+}
+#site-header .acts>.ib{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 44px;
+  width:44px;
+  min-width:44px;
+  height:44px;
+  min-height:44px;
+  padding:0;
+  border:1px solid #E5E7EB;
+  border-radius:50%;
+  background:transparent;
+  color:#1F2937;
+  box-shadow:none;
+  cursor:pointer;
+  transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease,transform 150ms ease,box-shadow 150ms ease;
+}
+#site-header .acts>.ib .header-icon{
+  display:block;
+  width:20px;
+  height:20px;
+  flex:0 0 20px;
+  stroke-width:1.75;
+}
+#site-header .acts>.ib:hover{
+  background:#F0FDF4;
+  border-color:#BBF7D0;
+  color:#166534;
+  box-shadow:none;
+}
+#site-header .acts>.ib:active,
+#site-header .acts>.btn.dark:active{
+  transform:scale(.96);
+}
+#site-header .acts>.ib:focus-visible,
+#site-header .acts>.btn.dark:focus-visible{
+  outline:2px solid #16A34A;
+  outline-offset:3px;
+}
+#site-header .acts>.btn.dark{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  gap:8px;
+  height:44px;
+  min-height:44px;
+  padding:0 18px;
+  border:1px solid #166534;
+  border-radius:999px;
+  background:#166534;
+  color:#fff;
+  box-shadow:none;
+  font-weight:700;
+  text-decoration:none;
+  white-space:nowrap;
+  transition:background-color 150ms ease,border-color 150ms ease,transform 150ms ease,box-shadow 150ms ease;
+}
+#site-header .acts>.btn.dark .header-icon{
+  display:block;
+  width:20px;
+  height:20px;
+  flex:0 0 20px;
+  stroke-width:1.75;
+}
+#site-header .acts>.btn.dark:hover{
+  background:#14532D;
+  border-color:#14532D;
+  box-shadow:0 3px 10px rgb(22 101 52 / 16%);
+}
+#site-header .acts>.cnt{
+  position:absolute;
+  z-index:2;
+  top:-6px;
+  right:-6px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  min-width:18px;
+  height:18px;
+  padding:0 4px;
+  border:2px solid var(--paper);
+  border-radius:999px;
+  background:#166534;
+  color:#fff;
+  font:700 11px/1 var(--sp);
+  font-style:normal;
+  text-align:center;
+  white-space:nowrap;
+}
+#site-header .acts>.btn.dark .cnt{
+  position:absolute;
+  top:-6px;
+  right:-6px;
+  min-width:18px;
+  height:18px;
+  margin:0;
+  padding:0 4px;
+  border:2px solid var(--paper);
+  border-radius:999px;
+  background:#fff;
+  color:#166534;
+}
+#site-header .acts>.cnt:empty{display:none}
+:root[data-shop-theme=dark] #site-header .acts>.ib{
+  border-color:#374151;
+  background:transparent;
+  color:#F9FAFB;
+}
+:root[data-shop-theme=dark] #site-header .acts>.ib:hover{
+  border-color:#166534;
+  background:#14301F;
+  color:#BBF7D0;
+}
+:root[data-shop-theme=dark] #site-header .acts>.cnt,
+:root[data-shop-theme=dark] #site-header .acts>.btn.dark .cnt{
+  border-color:var(--paper);
+}
+@media(max-width:640px){
+  #site-header.hd .hd-in{
+    min-height:60px;
+    gap:10px;
+    padding-inline:12px;
+  }
+  #site-header .acts{gap:10px}
+  #site-header .acts>.ib{
+    flex-basis:40px;
+    width:40px;
+    min-width:40px;
+    height:40px;
+    min-height:40px;
+  }
+  #site-header .acts>.btn.dark{
+    flex-basis:40px;
+    width:40px;
+    min-width:40px;
+    height:40px;
+    min-height:40px;
+    padding:0;
+    gap:0;
+    border-radius:50%;
+  }
+  #site-header .acts>.btn.dark .cart-label{display:none}
+}
+@media(max-width:380px){
+  #site-header .brand>span:last-child{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #site-header .acts>.ib,
+  #site-header .acts>.btn.dark{transition:none}
+}
