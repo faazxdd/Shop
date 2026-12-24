@@ -61,7 +61,7 @@ function renderCategories(categories) {
   }));
 }
 async function load(){try{const s=await applyBusinessSettings();document.title="FZ Cart";
-const [cats,products]=await Promise.all([Shop.categories(),Shop.products({limit:12})]);
+const [cats,products]=await Promise.all([Shop.categories(),Shop.products({limit:50})]);
 $('#cat-sec').hidden=!cats.length;
 grid.innerHTML=products.length?products.map(productCardHtml).join(''):emptyHtml('box','No products yet','Check back soon.');
 renderCategories(cats);loadSaved();loadRecent()}catch(err){console.error(err);grid.innerHTML=emptyHtml('alert','Could not load products','Refresh the page to try again.');$('#cat-sec').hidden=true}}
