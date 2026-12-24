@@ -16,6 +16,16 @@ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
 box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
 alert:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>'};
 const ic=(n,f)=>`<svg class="ic" viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+/* Header-only Lucide icon paths; keep the storefront's existing icon helper untouched. */
+const HEADER_ICONS={
+ user:'<path d="M18 20a6 6 0 0 0-12 0"/><circle cx="12" cy="10" r="4"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
+ moon:'<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.5 6.5 0 0 0 8.268 8.268c.344-.215.825-.003.803.401"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ heart:'<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/>',
+ bag:'<path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/>'
+};
+const headerIc=name=>`<svg class="header-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HEADER_ICONS[name]||''}</svg>`;
 
 /* ---------- small helpers used by the pages ---------- */
 function fmtDate(v){const d=new Date(v);return isNaN(d)?'':d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}
@@ -105,11 +115,11 @@ function counts(){const c=Shop.cart.count(),f=Shop.favs.get().length;$$('[data-c
 function renderSiteHeader(active){
 $('#util').className='util';$('#util').innerHTML=`<div><b data-biz>FZ Cart</b><span class="hide-s"></span></div><div class="u2"><a id="u-wa" hidden target="_blank" rel="noopener"></a><a href="orders.html">Track order</a></div>`;
 const h=$('#site-header');h.className='hd';
-h.innerHTML=`<div class="hd-in"><a class="brand" href="index.html"><span class="mark brand-logo"><img src="icons/logo.png" width="42" height="18" alt=""></span><span><b data-biz>FZ Cart</b></span></a><nav class="nav" aria-label="Main">${NAV.slice(0,4).map(n=>`<a href="${n[1]}" class="${n[0]===active?'on':''}">${n[2]}</a>`).join('')}</nav><div class="acts"><a class="ib" href="account.html" aria-label="My account">${ic('user')}</a><button class="ib" id="theme-switch" type="button" aria-label="Switch theme"></button><a class="ib" href="products.html?focus=1" aria-label="Search">${ic('search')}</a><a class="ib" href="products.html?saved=1" aria-label="Saved products">${ic('heart')}<i class="cnt" data-favcount></i></a><a class="btn dark" href="cart.html">${ic('bag')}<span>Cart</span><i class="cnt" data-cartcount></i></a></div></div>`;
+h.innerHTML=`<div class="hd-in"><a class="brand" href="index.html" aria-label="FZ Cart home"><span class="mark brand-logo"><img src="icons/logo.png" width="42" height="18" alt=""></span><span><b data-biz>FZ Cart</b></span></a><nav class="nav" aria-label="Main">${NAV.slice(0,4).map(n=>`<a href="${n[1]}" class="${n[0]===active?'on':''}">${n[2]}</a>`).join('')}</nav><div class="acts"><a class="ib" href="account.html" aria-label="My account">${headerIc('user')}</a><button class="ib" id="theme-switch" type="button" aria-label="Switch theme"></button><a class="ib" href="products.html?focus=1" aria-label="Search products">${headerIc('search')}</a><a class="ib" href="products.html?saved=1" aria-label="Wishlist">${headerIc('heart')}<i class="cnt" data-favcount></i></a><a class="btn dark" href="cart.html" aria-label="Cart">${headerIc('bag')}<span class="cart-label">Cart</span><i class="cnt" data-cartcount></i></a></div></div>`;
 $('#site-footer').className='ft';
 $('#site-footer').innerHTML=`<b data-biz>FZ Cart</b><a href="products.html">Products</a><a href="orders.html">Orders</a><a href="account.html">My account</a><div id="f-contact"></div><div class="cp">&copy; ${new Date().getFullYear()} <span data-biz>FZ Cart</span></div>`;
 if(!$('.dock')){const d=document.createElement('nav');d.className='dock';d.setAttribute('aria-label','Quick navigation');d.innerHTML=NAV.map(n=>`<a href="${n[1]}" class="${n[0]===active?'on':''}">${ic(n[3])}<span>${n[2].replace('My orders','Orders')}</span>${n[0]==='cart'?'<i class="cnt" data-cartcount></i>':''}</a>`).join('');document.body.append(d);motionDock(d)}
-counts();const toggle=$('#theme-switch');function paintTheme(){const dark=document.documentElement.dataset.shopTheme==='dark';toggle.innerHTML=ic(dark?'sun':'moon');toggle.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');document.querySelector('meta[name="theme-color"]').content=dark?'#101010':'#ffffff'}toggle.onclick=()=>{const next=document.documentElement.dataset.shopTheme==='dark'?'light':'dark';document.documentElement.dataset.shopTheme=next;try{localStorage.setItem('shop-theme',next)}catch{}paintTheme()};paintTheme()}
+counts();const toggle=$('#theme-switch');function paintTheme(){const dark=document.documentElement.dataset.shopTheme==='dark';toggle.innerHTML=headerIc(dark?'sun':'moon');toggle.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');document.querySelector('meta[name="theme-color"]').content=dark?'#101010':'#ffffff'}toggle.onclick=()=>{const next=document.documentElement.dataset.shopTheme==='dark'?'light':'dark';document.documentElement.dataset.shopTheme=next;try{localStorage.setItem('shop-theme',next)}catch{}paintTheme()};paintTheme()}
 function updateCardQuantities(){
   syncProductQuantity?.();
   const quantities=new Map(Shop.cart.get().map(line=>[line.product_id,line.quantity]));
