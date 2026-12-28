@@ -663,3 +663,22 @@ main{animation:fc-fade-up 280ms ease backwards}
   #site-header .acts>.ib,
   #site-header .acts>.btn.dark{transition:none}
 }
+
+
+/* Accessible size and colour variant controls */
+.variant-choice{min-width:0;margin:0;padding:0;border:0}
+.variant-choice legend{margin-bottom:8px;font-size:12px;font-weight:750;color:var(--ink)}
+.variant-choice legend span{margin-left:5px;font-weight:500;color:var(--s5)}
+.variant-values{display:flex;flex-wrap:wrap;gap:8px}
+.variant-value{min-width:42px;min-height:40px;padding:8px 12px;border:1px solid var(--s2);border-radius:10px;background:var(--paper);color:var(--ink);font:600 13px var(--sp);cursor:pointer}
+.variant-value:hover,.variant-value.selected{border-color:var(--action);background:var(--control-surface);color:var(--on-action)}
+.variant-value:focus-visible,.variant-swatch:focus-visible{outline:2px solid var(--action);outline-offset:3px}
+.variant-swatch{display:grid;place-items:center;width:42px;height:42px;padding:4px;border:1px solid var(--s2);border-radius:50%;background:var(--paper);cursor:pointer}
+.variant-swatch>span{display:block;width:100%;height:100%;border-radius:50%;background:var(--variant-swatch);border:1px solid rgb(0 0 0 / 12%)}
+.variant-swatch.selected{border:2px solid var(--action);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--action)}
+@media(max-width:719px){
+  .pd{grid-template-columns:minmax(0,1fr);gap:14px}
+  .pdi .pi{max-height:58vh}
+  .pdt .row{flex-wrap:wrap}
+  .pdt .row #pq-add{flex:1 1 150px}
+}
