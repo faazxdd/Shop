@@ -23,15 +23,26 @@ Text is escaped before HTML rendering; query search terms strip PostgREST gramma
 
 GitHub Pages does not support arbitrary response headers. The checked-in meta CSP cannot enforce `frame-ancestors`, HSTS or server-side Permissions-Policy. If stronger header controls are required, configure a suitable proxy/custom hosting response layer. Regenerate CSP hashes after inline code edits.
 
+## Security Advisor interpretation (2026-12-29)
+
+The live advisor reports 51 authenticated-callable SECURITY DEFINER functions and 8 anonymous-callable functions. These counts are not, by themselves, proof of a privilege bypass. The inspected admin RPCs explicitly call `is_admin()`; the POS RPCs check an authenticated identity and `private.pos_can_sell()` / `private.pos_can_manage()`; guest order/review RPCs require order-number plus phone verification and use the private rate limiter. Public catalogue/statistics/review RPCs return bounded, intentionally public data. Keep these grants only while those internal checks and input limits remain in place. Do not blanket-revoke EXECUTE from authenticated users: that would break admin/POS operations. Re-audit function bodies whenever a new SECURITY DEFINER function is added.
+
+The five RLS-enabled tables with no client policies are intentional deny-by-default tables: `private.review_photo_upload_limits`, `public.pos_admin_pin_attempts`, `public.pos_admin_pin_credentials`, `public.pos_held_bills`, and `public.pos_staff_admin_audit`. Their client-facing access must remain through narrowly scoped RPCs; do not add broad SELECT/ALL policies just to silence the advisor.
+
 ## Remaining launch risks requiring service configuration
 
 1. Checkout is restricted to the `authenticated` role; anonymous users cannot execute `checkout_v8`. This prevents unauthenticated stock reservations, but account creation is not phone verification. A malicious user could still create accounts and reserve stock with unique request keys. Before an open public launch, select and test a server-verified CAPTCHA/abuse gateway or verified-phone policy; a browser-only CAPTCHA is not sufficient.
 2. Guest tracking uses the inherited order-number/phone lookup and rate limiter, not account ownership. Treat the response as a limited disclosure capability; monitor abuse. No direct anonymous order-table reads are granted. The existing rate limiter is not a substitute for a hardened edge gateway. Saved tracking details and checkout contact drafts stay on the customer's device; clear browser storage on shared devices.
 3. The `review-photos` bucket is public and currently allows anonymous uploads. JPEG/PNG/WebP MIME restrictions and a 2 MB per-file limit are enforced, but there is no server-side per-order upload authorization or per-IP upload throttle. Use a tokenized upload endpoint before high-volume public launch to prevent orphan-file/storage abuse. Product-photo uploads remain admin-only and capped at 5 MB.
-4. Supabase Auth email delivery, signup/recovery redirect allowlists, leaked-password protection, account rate limits, backup retention and realtime publication need staging verification. A manual database backup was confirmed before today's changes; automated daily backups are not configured. Supabase documents leaked-password protection as a Pro-plan feature; if this project remains on the Free plan, this control cannot be enabled without upgrading. Supabase documents leaked-password protection as a Pro-plan feature; if this project remains on the Free plan, this control cannot be enabled without upgrading.
+4. Supabase Auth email delivery, signup/recovery redirect allowlists, leaked-password protection, account rate limits, backup retention and realtime publication need staging verification. A GitHub source snapshot branch was created before this change. It is not a database backup; verify Supabase backup/restore retention separately before applying database migrations. Automated daily backups are not configured. Enable leaked-password protection if the current Supabase plan exposes the control; otherwise document the plan limitation rather than weakening other authentication settings.
 5. New tables in `private` must stay outside the exposed Data API schemas. Review actual project privileges/advisors after staging application because local Auth/Storage fixtures are simplified.
 6. No real production penetration/load test or physical-device certification is claimed. The tests verify critical logic and representative browser behavior, not an absence of all vulnerabilities.
 
 ## Dependency scope
 
 `npm` dependencies are test/development tools; the static production runtime vendors the pre-existing Supabase 2.110.1 and QR 1.4.4 client code. Review both npm audit and vendor upstream advisories when updating; `npm audit --omit=dev` alone does not scan vendored JavaScript. Never commit service-role keys, database passwords, auth tokens or private customer exports.
+
+
+## WhatsApp notification integration
+
+The `whatsapp-order-notify` Edge Function sends approved WhatsApp Cloud API templates only. It requires the Edge Function secrets listed in `docs/WHATSAPP_SETUP.md`, a Meta WhatsApp Business phone-number ID, a permanent access token, approved templates, and a Supabase Database Webhook configured with a separate shared header secret. No token or customer phone list belongs in GitHub or browser code. Until those external credentials and templates are configured, WhatsApp delivery is intentionally inactive.
