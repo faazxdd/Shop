@@ -52,3 +52,8 @@ Prefer a forward fix. Frontend rollback is possible by redeploying the prior rev
 - Enable leaked-password protection if available on your Supabase plan; review password strength and rate limits.
 - Checkout is authenticated-only, but account creation is not phone verification; review account-abuse controls before a public launch (see `SECURITY.md`). Guest order tracking remains a limited order-number/phone disclosure capability. No SMS/email, CAPTCHA, push-delivery or payment provider was configured.
 - Physical-device native share/print/PWA testing and hosted load testing.
+
+
+## WhatsApp Cloud API activation
+
+The repository contains a server-only `whatsapp-order-notify` Edge Function and a private notification deduplication table. It is not active until Meta credentials and three approved templates are configured as described in [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md). Deploy the function with JWT verification disabled only because it validates a separate high-entropy webhook secret; configure the same secret as a custom header on the Supabase Database Webhook. Never put the Meta token or webhook secret in frontend files.

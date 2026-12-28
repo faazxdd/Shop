@@ -69,7 +69,27 @@ function productCardHtml(p) {
 async function openProduct(id){let p=PC[id];if(!p){try{p=await Shop.product(id)}catch(e){return toast(errMsg(e),'bad')}}if(!p)return toast('Product is no longer available','bad');PC[id]=p;rememberProduct(id);
 const im=p.images||[],s=stockOf(p),sv=Shop.favs.has(p.id);let q=1;
 sheet(`<button class="x" data-close aria-label="Close">${ic('x')}</button><div class="pd"><div class="pdi"><div class="pi">${im[0]?`<img id="pd-img" src="${esc(im[0])}" alt="${esc(p.name)}">`:ic('box')}</div>${im.length>1?`<div class="th">${im.map((u,i)=>`<button class="${i?'':'on'}" data-th="${esc(u)}" aria-label="Image ${i+1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>`:''}</div><div class="pdt"><div class="pm">${esc(p.category_name||'')}</div><h2>${esc(p.name)}</h2><div class="big">${money(p.selling_price)}${p.compare_at_price>p.selling_price?` <del class="small muted">${money(p.compare_at_price)}</del>`:''}</div><div id="variant-options"></div><div><span class="st ${s}">${s==='out'?'Out of stock':s==='low'?'Low stock':'In stock'}</span></div>${p.description?`<p class="muted">${esc(p.description)}</p>`:''}<button class="btn" id="share-product" type="button">Share product</button><div class="row" style="align-items:center"><div class="qty"><button id="pq-" aria-label="Less">${ic('minus')}</button><span id="pq">1</span><button id="pq+" aria-label="More">${ic('plus')}</button></div><button class="btn dark" id="pq-add" ${s==='out'||cartLimit(p.id)<=cardQuantity(p.id)?'disabled':''}>${ic('bag')}Add to cart</button><button class="btn" data-fav="${esc(p.id)}">${ic('heart',sv)}${sv?'Saved':'Save'}</button></div></div></div>`);
-if(p.variant_group){Shop.products({variantGroup:p.variant_group,limit:100}).then(rows=>{if(!$('#variant-options'))return;$('#variant-options').innerHTML='<label class="field"><span>Choose variant</span><select class="in" id="variant-select">'+rows.map(v=>`<option value="${esc(v.id)}" ${v.id===p.id?'selected':''}>${esc(Object.entries(v.attributes||{}).map(([k,v])=>k+': '+v).join(' / ')||v.name)} · ${money(v.selling_price)}</option>`).join('')+'</select>';$('#variant-select').onchange=e=>openProduct(e.target.value)}).catch(e=>toast(errMsg(e),'bad'))}
+if(p.variant_group){Shop.products({variantGroup:p.variant_group,limit:100}).then(rows=>{
+const root=$('#variant-options');if(!root)return;
+const variants=rows.filter(v=>v.variant_group===p.variant_group);
+const keys=[...new Set(variants.flatMap(v=>Object.keys(v.attributes||{})))];
+if(!keys.length){root.innerHTML='<label class="field"><span>Choose variant</span><select class="in" id="variant-select">'+variants.map(v=>`<option value="${esc(v.id)}" ${v.id===p.id?'selected':''}>${esc(v.name)} · ${money(v.selling_price)}</option>`).join('')+'</select>';$('#variant-select').onchange=e=>openProduct(e.target.value);return}
+const selected={...(p.attributes||{})};
+const colorNames={black:'#111827',white:'#ffffff',red:'#dc2626',blue:'#2563eb',navy:'#1e3a8a',green:'#16a34a',yellow:'#eab308',grey:'#9ca3af',gray:'#9ca3af',pink:'#ec4899',purple:'#9333ea',brown:'#92400e',orange:'#ea580c',beige:'#d6c2a1'};
+const isColor=k=>/colou?r/i.test(k);
+const swatch=v=>{const x=String(v).trim().toLowerCase();return /^#[0-9a-f]{6}$/i.test(x)?x:(colorNames[x]||'#d1d5db')};
+root.innerHTML=keys.map(key=>{
+const values=[...new Set(variants.map(v=>String((v.attributes||{})[key]??'')).filter(Boolean))];
+return `<fieldset class="variant-choice"><legend>${esc(key)} <span>${esc(String(selected[key]??''))}</span></legend><div class="variant-values">${values.map(value=>isColor(key)?`<button type="button" class="variant-swatch ${String(selected[key])===value?'selected':''}" data-variant-key="${esc(key)}" data-variant-value="${esc(value)}" aria-label="${esc(key)}: ${esc(value)}" aria-pressed="${String(selected[key])===value}" title="${esc(value)}"><span style="--variant-swatch:${swatch(value)}"></span></button>`:`<button type="button" class="variant-value ${String(selected[key])===value?'selected':''}" data-variant-key="${esc(key)}" data-variant-value="${esc(value)}" aria-pressed="${String(selected[key])===value}">${esc(value)}</button>`).join('')}</div></fieldset>`
+}).join('');
+root.onclick=e=>{
+const button=e.target.closest('[data-variant-key]');if(!button)return;
+const key=button.dataset.variantKey,value=button.dataset.variantValue;
+const match=variants.find(v=>keys.every(k=>String((v.attributes||{})[k]??'')===String(k===key?value:selected[k]??'')));
+if(!match){toast('That combination is not available','bad');return}
+openProduct(match.id);
+};
+}).catch(e=>toast(errMsg(e),'bad'))}
 const zoom=$('#pd-img');if(zoom){zoom.tabIndex=0;zoom.setAttribute('role','button');zoom.setAttribute('aria-label','Toggle image zoom');zoom.onclick=()=>zoom.classList.toggle('zoomed');zoom.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();zoom.click()}}}
 $('#share-product').onclick=()=>shareProduct(p);const sh=$('#sheet');sh.onclick=e=>{const t=e.target.closest('[data-th]');if(t){const old=$('#pd-img');if(old)old.src=t.dataset.th;else{const img=document.createElement('img');img.id='pd-img';img.alt=p.name;img.src=t.dataset.th;$('.pdi .pi',sh).replaceChildren(img)}$$('.th button',sh).forEach(b=>b.classList.toggle('on',b===t))}};
 const quantityLabel=$('#pq');
